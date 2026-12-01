@@ -10,7 +10,7 @@ async function signedIn(page:Page){
 }
 test('public welcome page retains centered Enter Campus and has no install CTA',async({page})=>{
  await page.goto('/');
- for(const [width,height] of [[1440,900],[390,844],[768,1024]]){
+ for(const [width,height] of [[1440,900],[390,844],[768,1024]] as const){
   await page.setViewportSize({width,height});
   const enter=page.getByRole('link',{name:'ENTER CAMPUS'});await expect(enter).toBeVisible();
   await expect(page.getByRole('button',{name:'Install CampusConnect',exact:true})).toHaveCount(0);
