@@ -21,7 +21,6 @@ import {useVisualViewport} from '@/lib/client/use-visual-viewport';
 import {MobileBackBar} from './pwa/mobile-back-bar';
 import {MobileMoreSheet} from './pwa/mobile-more-sheet';
 import {OfflineBanner} from './pwa/offline-banner';
-import {InstallPrompt} from './pwa/install-prompt';
 import {MoreMenu} from './more-menu';
 import {SidePanel} from './side-panel';
 import {ShellSession} from './shell-session';
@@ -121,12 +120,12 @@ export default function SocialShell({ children }: { children: ReactNode }) {
     <aside className="cc-sidebar" aria-label="Site navigation">
       <Brand />
       <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} onPanel={name=>{setMenu(false);setPanel(old=>old===name?null:name)}}/>
-      <MoreMenu open={menu} setOpen={changeMenu}><Link role="menuitem" href="/settings" onClick={()=>setMenu(false)}>Settings</Link><Link role="menuitem" href="/settings/saved" onClick={()=>setMenu(false)}>Saved</Link><Link role="menuitem" href="/home?section=community" onClick={()=>setMenu(false)}>Community</Link><PushSettings/><hr/><button role="menuitem" onClick={()=>void logout()}>Log out</button>{menuError&&<p role="alert">{menuError}</p>}</MoreMenu>
+      <MoreMenu open={menu} setOpen={changeMenu}><Link role="menuitem" href="/settings" onClick={()=>setMenu(false)}>Settings</Link><Link role="menuitem" href="/settings/saved" onClick={()=>setMenu(false)}>Saved</Link><Link role="menuitem" href="/home?section=community" onClick={()=>setMenu(false)}>Community</Link><Link role="menuitem" href="/settings/install-app" onClick={()=>setMenu(false)}>Install CampusConnect</Link><PushSettings/><hr/><button role="menuitem" onClick={()=>void logout()}>Log out</button>{menuError&&<p role="alert">{menuError}</p>}</MoreMenu>
 
     </aside>
     <main className="cc-main" id="main-content">
       <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label="CampusConnect home">CampusConnect</Link><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
-      <OfflineBanner/><InstallPrompt/><div className="cc-referral-onboarding-slot">{rulesStep===null&&<ReferralOnboarding key={uid}/>}</div><div className="cc-page">{children}</div>
+      <OfflineBanner/><div className="cc-referral-onboarding-slot">{rulesStep===null&&<ReferralOnboarding key={uid}/>}</div><div className="cc-page">{children}</div>
     </main>
     {!pathname.startsWith('/leaderboard')&&!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}
     <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} mobile />

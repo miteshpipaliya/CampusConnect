@@ -1,6 +1,6 @@
 # CampusConnect PWA
 
-Install from the public welcome page or Settings → install app (also Mobile More). Supported browsers receive their native prompt; all others receive device-specific manual instructions. Safari on iPhone/iPad uses Share → Add to Home Screen, macOS Safari supports Add to Dock, and Android/desktop Chromium use the browser install action. iOS Web Push requires iOS 16.4+ and installation; log in again if the installed app has a separate cookie jar.
+After signing in, open More → Install CampusConnect or Settings → install app. The public welcome page has no custom install button. Supported browsers receive their native prompt; all others receive device-specific manual instructions. Safari on iPhone/iPad uses Share → Add to Home Screen, macOS Safari supports Add to Dock, and Android/desktop Chromium use the browser install action. iOS Web Push requires iOS 16.4+ and installation; log in again if the installed app has a separate cookie jar.
 
 ## Cache and privacy
 | Request | Strategy |

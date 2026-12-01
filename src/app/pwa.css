@@ -49,10 +49,6 @@
  .cc-mobile-nav {padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
 }
 
-/* Public landing actions preserve the original fixed campus artwork and viewport. */
-.cc-campus-entry-actions{grid-row:2;align-self:end;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:8px;width:min(100%,600px);z-index:2;padding-bottom:clamp(8px,1vh,16px)}
-.cc-campus-entry-actions .cc-campus-enter-button{margin:0}
-.cc-pwa-landing{display:flex;justify-content:center;width:100%}
 .cc-pwa-install-trigger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid #c4abfa;border-radius:999px;padding:10px 18px;color:#fff;background:#17152be8;font:700 14px/1.2 system-ui,sans-serif;cursor:pointer;white-space:normal;text-align:center}
 .cc-pwa-install-trigger:hover{background:#312352}
 .cc-pwa-install-trigger:focus-visible,.cc-install-content button:focus-visible{outline:3px solid #c4abfa;outline-offset:3px}
@@ -72,4 +68,3 @@
 .cc-install-secondary,.cc-install-done{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:10px;border:1px solid #8874b1;padding:10px;color:#fff;background:#242035;cursor:pointer}
 .cc-install-done{background:#6940c5;border-color:#b69cff;font-weight:700}
 @media(max-width:700px){.cc-install-dialog{width:100%;max-width:100%;max-height:calc(100dvh - 12px);margin:auto 0 0;border-radius:20px 20px 0 0}.cc-install-content{padding:16px max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}}
-@media(max-height:500px) and (orientation:landscape){.cc-campus-entry-actions{flex-direction:row;justify-content:center;gap:10px;width:100%;padding-bottom:4px}.cc-campus-entry-actions .cc-campus-enter-button{width:auto;min-width:0;min-height:44px}.cc-pwa-landing{width:auto}.cc-pwa-install-trigger{padding:8px 12px}}
