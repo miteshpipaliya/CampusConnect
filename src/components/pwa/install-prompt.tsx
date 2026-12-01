@@ -35,7 +35,7 @@ export function InstallPrompt({row=false,placement='default'}:{row?:boolean;plac
  },[]);
  useEffect(()=>{const d=dialog.current;if(help&&d&&!d.open)d.showModal();else if(!help&&d?.open)d.close()},[help]);
  const dismiss=()=>{setDismissed(true);try{localStorage.setItem('cc-install-dismissed',String(Date.now()))}catch{}};
- const close=()=>{setHelp(false);trigger.current?.focus()};
+ const close=()=>{dialog.current?.close();setHelp(false);trigger.current?.focus()};
  async function install(){
   if(busy)return;
   setMessage('');
@@ -51,7 +51,7 @@ export function InstallPrompt({row=false,placement='default'}:{row?:boolean;plac
   finally{setBusy(false)}
  }
  async function copy(){try{await navigator.clipboard.writeText(url);setMessage('Link copied.')}catch{setMessage('Select and copy the link below.')}} 
- if(!ready||standalone||(!persistent&&(dismissed||(!native&&platform!=='ios'))))return null;
+ if(!ready||standalone||(!persistent&&(dismissed||(!native&&platform!=='ios'&&!busy&&!help))))return null;
  return <div className={placement==='landing'?'cc-pwa-landing':row?'cc-pwa-install-row':'cc-pwa-install'}>
   <button ref={trigger} className="cc-pwa-install-trigger" type="button" disabled={busy} onClick={()=>void install()}><Download size={19} aria-hidden="true"/>{busy?'Opening installer…':'Install CampusConnect'}</button>
   {!persistent&&<button type="button" onClick={dismiss} aria-label="Dismiss install suggestion">×</button>}

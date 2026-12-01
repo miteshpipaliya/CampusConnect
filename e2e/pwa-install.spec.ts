@@ -21,3 +21,14 @@ test('installed standalone hides landing installation button',async({page})=>{
 test('public deployment version is never cached',async({request})=>{
  const response=await request.get('/api/version');expect(response.ok()).toBeTruthy();expect(response.headers()['cache-control']).toContain('no-store');expect((await response.json()).version).toEqual(expect.any(String));
 });
+
+test('accepted native installation hides prompt only after appinstalled',async({page})=>{
+ await page.goto('/');const button=page.getByRole('button',{name:'Install CampusConnect',exact:true});await expect(button).toBeVisible();
+ await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{window.dispatchEvent(new Event('appinstalled'))},userChoice:Promise.resolve({outcome:'accepted'})});window.dispatchEvent(event)});
+ await button.click();await expect(button).toHaveCount(0);await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();
+});
+test('new deployment offers Later without forcing reload',async({page})=>{
+ await page.route('**/api/version',route=>route.fulfill({json:{version:'different-deployed-version-for-test'}}));
+ await page.goto('/');await expect(page.getByRole('button',{name:'Update now',exact:true})).toBeVisible({timeout:15000});
+ await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();
+});
