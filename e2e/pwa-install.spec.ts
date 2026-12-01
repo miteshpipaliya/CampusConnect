@@ -61,3 +61,24 @@ test('update confirmation is in-app and can be cancelled',async({page})=>{
  await page.route('**/api/version',route=>route.fulfill({json:{version:'different-deployed-version-for-test'}}));
  await page.goto('/');const notice=page.getByRole('complementary',{name:'CampusConnect update'});await expect(notice).toBeVisible({timeout:15000});await notice.getByRole('button',{name:'Update now'}).click();await expect(notice.getByRole('heading',{name:'Ready to update?'})).toBeVisible();await expect(notice.getByRole('button',{name:'Refresh & update'})).toBeVisible();await notice.getByRole('button',{name:'Cancel'}).click();await expect(notice.getByRole('heading',{name:'New update available'})).toBeVisible();await notice.getByRole('button',{name:'Later'}).click();await expect(notice).toHaveCount(0);
 });
+
+test('update popup and refresh confirmation are centered at phone, tablet and desktop sizes',async({page})=>{
+ await page.route('**/api/version',route=>route.fulfill({json:{version:'different-deployed-version-for-center-test'}}));
+ await page.goto('/');
+ const notice=page.getByRole('complementary',{name:'CampusConnect update'});
+ await expect(notice).toBeVisible({timeout:15000});
+ const centered=async()=>{
+  for(const [width,height] of [[390,844],[768,1024],[1440,900],[844,390]] as const){
+   await page.setViewportSize({width,height});
+   await expect.poll(async()=>{const b=await notice.boundingBox();return b?Math.max(Math.abs(b.x+b.width/2-width/2),Math.abs(b.y+b.height/2-height/2)):Infinity}).toBeLessThan(2);
+   const b=await notice.boundingBox();expect(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width&&b.y+b.height<=height).toBeTruthy();
+  }
+ };
+ await centered();
+ await notice.getByRole('button',{name:'Update now'}).click();
+ await expect(notice.getByRole('heading',{name:'Ready to update?'})).toBeVisible();
+ await centered();
+ await notice.getByRole('button',{name:'Cancel'}).click();
+ await notice.getByRole('button',{name:'Later'}).click();
+ await expect(notice).toHaveCount(0);
+});
