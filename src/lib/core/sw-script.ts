@@ -4,22 +4,23 @@ export function buildServiceWorker({version,push}:WorkerConfig):string {
 const STATIC=${JSON.stringify('cc-static-'+version)}, OFFLINE=${JSON.stringify('cc-offline-'+version)};
 const publicAsset=p=>p.startsWith('/_next/static/')||p.startsWith('/pwa-icon/')||p==='/cc-mark.svg';
 self.addEventListener('install',event=>event.waitUntil(Promise.all([
- (async()=>{const c=await caches.open(OFFLINE);const response=await fetch('/offline',{cache:'reload'});if(!response.ok||response.redirected)throw Error('Offline page unavailable');const html=await response.clone().text();await c.put('/offline',response);const assets=[...new Set([...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(u=>u.origin===self.location.origin&&u.pathname.startsWith('/_next/static/')).map(u=>u.href))];const staticCache=await caches.open(STATIC);await Promise.allSettled(assets.map(url=>staticCache.add(url)))})(),
+ (async()=>{const c=await caches.open(OFFLINE);const response=await fetch('/offline',{cache:'reload',credentials:'omit'});if(!response.ok||response.redirected)throw Error('Offline page unavailable');const html=await response.clone().text();await c.put('/offline',response);const assets=[...new Set([...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(u=>u.origin===self.location.origin&&u.pathname.startsWith('/_next/static/')).map(u=>u.href))];const staticCache=await caches.open(STATIC);await Promise.allSettled(assets.map(url=>staticCache.add(url)))})(),
  caches.open(STATIC).then(c=>c.addAll(['/cc-mark.svg','/pwa-icon/192?v=1']))
 ])));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const name of await caches.keys())if(name.startsWith('cc-')&&name!==STATIC&&name!==OFFLINE)await caches.delete(name);
+ for(const name of await caches.keys())if(name.startsWith('cc-offline-')&&name!==OFFLINE)await caches.delete(name);
+ const oldStatic=(await caches.keys()).filter(name=>name.startsWith('cc-static-')&&name!==STATIC);for(const name of oldStatic.slice(0,-1))await caches.delete(name);
  await self.clients.claim();
 })()));
 self.addEventListener('message',event=>{
- if(event.data?.type==='SKIP_WAITING')event.waitUntil(self.skipWaiting());
- if(event.data?.type==='CLEAR_CACHES')event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('cc-'))await caches.delete(name)})());
+ if(event.data?.type==='SKIP_WAITING')event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});if(windows.length>1){event.source?.postMessage({type:'CC_UPDATE_DEFERRED'});return}await self.skipWaiting()})());
+ if(event.data?.type==='CLEAR_CACHES')event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('cc-static-')||name.startsWith('cc-offline-'))await caches.delete(name)})());
 });
 self.addEventListener('fetch',event=>{
  const r=event.request,u=new URL(r.url);
  if(r.method!=='GET'||u.origin!==self.location.origin||r.headers.has('Range')||r.headers.has('RSC')||r.headers.has('Next-Router-Prefetch')||u.searchParams.has('_rsc')||u.pathname==='/api'||u.pathname.startsWith('/api/')||u.pathname.startsWith('/_next/data/'))return;
  if(publicAsset(u.pathname)){
-  event.respondWith((async()=>{const c=await caches.open(STATIC),hit=await c.match(r);if(hit)return hit;const response=await fetch(r);if(response.ok&&!response.redirected&&response.type!=='opaque'&&!response.headers.get('Cache-Control')?.includes('private')&&!response.headers.get('Cache-Control')?.includes('no-store'))await c.put(r,response.clone()).catch(()=>{});return response})());return;
+  event.respondWith((async()=>{const c=await caches.open(STATIC),hit=await c.match(r);if(hit)return hit;if(u.pathname.startsWith('/_next/static/')){for(const name of (await caches.keys()).filter(n=>n.startsWith('cc-static-')&&n!==STATIC)){const previous=await caches.open(name),old=await previous.match(r);if(old)return old}}const response=await fetch(r,{credentials:'omit'});if(response.ok&&!response.redirected&&response.type!=='opaque'&&!response.headers.get('Cache-Control')?.includes('private')&&!response.headers.get('Cache-Control')?.includes('no-store')){await c.put(r,response.clone()).catch(()=>{});const keys=await c.keys();if(keys.length>300)await Promise.allSettled(keys.slice(0,keys.length-300).map(key=>c.delete(key)))}return response})());return;
  }
  if(r.mode==='navigate')event.respondWith((async()=>{
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);
