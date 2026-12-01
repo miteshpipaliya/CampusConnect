@@ -81,3 +81,10 @@
 .cc-app .cc-mobile-create-menu a{display:flex;justify-content:flex-start;gap:12px;padding:0 12px;color:inherit;text-decoration:none;border-radius:8px;font-size:15px}
 .cc-app .cc-mobile-create-menu a:focus-visible,.cc-app .cc-mobile-create-menu a:hover{background:#8882}
 }
+
+@media(max-width:1023px){
+ .cc-app.cc-shell-v2 .cc-mobile-home-header:has(.cc-install-icon){grid-template-columns:44px minmax(0,1fr) 88px}
+ .cc-app .cc-mobile-home-actions{display:flex;align-items:center;justify-content:flex-end;gap:0;min-width:0}
+ .cc-app .cc-mobile-home-header:has(.cc-install-icon) .cc-mobile-centered-brand{font-size:clamp(15px,4.5vw,22px);letter-spacing:-.6px}
+ .cc-app .cc-mobile-home-actions .cc-install-icon-trigger{min-width:44px;min-height:44px}
+}

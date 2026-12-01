@@ -21,6 +21,7 @@ import {useVisualViewport} from '@/lib/client/use-visual-viewport';
 import {MobileBackBar} from './pwa/mobile-back-bar';
 import {MobileMoreSheet} from './pwa/mobile-more-sheet';
 import {OfflineBanner} from './pwa/offline-banner';
+import {InstallPrompt} from './pwa/install-prompt';
 import {MoreMenu} from './more-menu';
 import {SidePanel} from './side-panel';
 import {ShellSession} from './shell-session';
@@ -58,6 +59,7 @@ function Nav({ pathname, section, mobile = false, counts, account, onPanel }: { 
 
       </Link>;
     })}
+    {!mobile&&<InstallPrompt variant="sidebar"/>}
   </nav>;
 }
 function FollowSuggestion({handle}:{handle:string}){const [status,setStatus]=useState('none'),[busy,setBusy]=useState(false);return <button className="cc-suggestion-follow" disabled={busy||status!=='none'} onClick={async()=>{setBusy(true);try{const r=await fetch('/api/follow',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle})});const d=await r.json();if(r.ok)setStatus(d.status||'active')}catch{/* Keep the follow action available for retry. */}finally{setBusy(false)}}}>{status==='pending'?'Requested':status==='active'?'Following':'Follow'}</button>}
@@ -124,7 +126,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
 
     </aside>
     <main className="cc-main" id="main-content">
-      <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label="CampusConnect home">CampusConnect</Link><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
+      <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label="CampusConnect home">CampusConnect</Link><div className="cc-mobile-home-actions"><InstallPrompt variant="icon"/><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></div></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
       <OfflineBanner/><div className="cc-referral-onboarding-slot">{rulesStep===null&&<ReferralOnboarding key={uid}/>}</div><div className="cc-page">{children}</div>
     </main>
     {!pathname.startsWith('/leaderboard')&&!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}

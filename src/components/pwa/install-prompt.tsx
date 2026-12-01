@@ -17,8 +17,8 @@ export function InstallCapture(){
  },[]);
  return null;
 }
-export function InstallPrompt({row=false}:{row?:boolean}){
- const persistent=row;
+export function InstallPrompt({row=false,variant='default'}:{row?:boolean;variant?:'default'|'sidebar'|'icon'}){
+ const persistent=row||variant!=='default';
  const [ready,setReady]=useState(false),[native,setNative]=useState(false),[standalone,setStandalone]=useState(false);
  const [platform,setPlatform]=useState<InstallPlatform>('desktop'),[dismissed,setDismissed]=useState(false);
  const [busy,setBusy]=useState(false),[help,setHelp]=useState(false),[message,setMessage]=useState(''),[url,setUrl]=useState('');
@@ -52,8 +52,8 @@ export function InstallPrompt({row=false}:{row?:boolean}){
  }
  async function copy(){try{await navigator.clipboard.writeText(url);setMessage('Link copied.')}catch{setMessage('Select and copy the link below.')}} 
  if(!ready||standalone||(!persistent&&(dismissed||(!native&&platform!=='ios'&&!busy&&!help))))return null;
- return <div className={row?'cc-pwa-install-row':'cc-pwa-install'}>
-  <button ref={trigger} className="cc-pwa-install-trigger" type="button" disabled={busy} onClick={()=>void install()}><Download size={19} aria-hidden="true"/>{busy?'Opening installer…':'Install CampusConnect'}</button>
+ return <div className={variant==='sidebar'?'cc-install-sidebar':variant==='icon'?'cc-install-icon':row?'cc-pwa-install-row':'cc-pwa-install'}>
+  <button ref={trigger} className={variant==='sidebar'?'cc-nav-item cc-install-nav-trigger':variant==='icon'?'cc-install-icon-trigger':'cc-pwa-install-trigger'} type="button" aria-label="Install CampusConnect" title="Install CampusConnect" disabled={busy} onClick={()=>void install()}>{variant==='sidebar'?<><i className="cc-nav-icon"><Download size={24} aria-hidden="true"/></i><span className="cc-nav-label">{busy?'Opening installer…':'Install App'}</span></>:variant==='icon'?<Download size={23} aria-hidden="true"/>:<><Download size={19} aria-hidden="true"/>{busy?'Opening installer…':'Install CampusConnect'}</>}</button>
   {!persistent&&<button type="button" onClick={dismiss} aria-label="Dismiss install suggestion">×</button>}
   <dialog ref={dialog} className="cc-install-dialog" aria-label="Install CampusConnect" onCancel={e=>{e.preventDefault();close()}} onClose={()=>setHelp(false)} onClick={e=>{if(e.target===e.currentTarget)close()}}>
    <div className="cc-install-content">

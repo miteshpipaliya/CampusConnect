@@ -43,8 +43,8 @@ export function PwaRegister({version}:{version:string}){
  const update=()=>{
   // Never reload on a timer, background event or another tab's activation.
   if(mediaOrDialogBusy()){setMessage('Finish your media, upload or open dialog before updating.');return}
-  if(!window.confirm('Update CampusConnect now? Finish and save any messages, uploads or unsaved changes first.'))return;
-  if(!waiting||waiting.state!=='installed'){location.reload();return}
+  if(!navigator.onLine){setMessage('You are offline. Reconnect to update CampusConnect.');return}
+  if(!waiting||waiting.state!=='installed'){setBusy(true);location.reload();return}
   setBusy(true);setMessage('Preparing update…');accepted.current=true;
   timeout.current=setTimeout(()=>{accepted.current=false;setBusy(false);setMessage('The update is still waiting. Close other CampusConnect windows and reopen, or try again.')},12000);
   try{waiting.postMessage({type:'SKIP_WAITING'})}catch{accepted.current=false;clearTimeout(timeout.current);setBusy(false);setMessage('Close and reopen CampusConnect to update.')}
