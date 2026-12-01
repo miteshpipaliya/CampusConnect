@@ -1,0 +1,23 @@
+import {test,expect} from '@playwright/test';
+test.use({serviceWorkers:'block'});
+test('landing native installation prompt is called only on click',async({page})=>{
+ await page.addInitScript(()=>{Object.defineProperty(window,'ccPromptCalls',{value:0,writable:true});});
+ await page.goto('/');
+ const button=page.getByRole('button',{name:'Install CampusConnect',exact:true});await expect(button).toBeVisible();
+ await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{const w=window as unknown as {ccPromptCalls:number};w.ccPromptCalls++},userChoice:Promise.resolve({outcome:'dismissed'})});window.dispatchEvent(event)});
+ expect(await page.evaluate(()=>(window as unknown as {ccPromptCalls:number}).ccPromptCalls)).toBe(0);
+ await button.click();expect(await page.evaluate(()=>(window as unknown as {ccPromptCalls:number}).ccPromptCalls)).toBe(1);
+ await expect(page.getByRole('dialog',{name:'Install CampusConnect'})).toBeVisible();
+ await page.getByRole('button',{name:'Done',exact:true}).click();await expect(button).toBeVisible();
+});
+test('iPhone instructions and fixed viewport work without native prompt',async({browser})=>{
+ const context=await browser.newContext({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',viewport:{width:390,height:844},serviceWorkers:'block'});
+ try{const page=await context.newPage();await page.goto('http://localhost:3000/');await page.getByRole('button',{name:'Install CampusConnect',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Add to Home Screen');await page.getByRole('button',{name:'Done',exact:true}).click();await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollHeight)).toBe(844)}finally{await context.close()}
+});
+test('installed standalone hides landing installation button',async({page})=>{
+ await page.addInitScript(()=>{const original=window.matchMedia.bind(window);window.matchMedia=(query:string)=>query==='(display-mode: standalone)'?Object.assign(new EventTarget(),{matches:true,media:query,onchange:null,addListener:()=>{},removeListener:()=>{}}) as MediaQueryList:original(query)});
+ await page.goto('/');await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();await expect(page.getByRole('button',{name:'Install CampusConnect',exact:true})).toHaveCount(0);
+});
+test('public deployment version is never cached',async({request})=>{
+ const response=await request.get('/api/version');expect(response.ok()).toBeTruthy();expect(response.headers()['cache-control']).toContain('no-store');expect((await response.json()).version).toEqual(expect.any(String));
+});
