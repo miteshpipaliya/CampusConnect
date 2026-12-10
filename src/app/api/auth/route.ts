@@ -12,7 +12,7 @@ import { proposedCodes, relationshipStatuses, relationshipVisibilities, isAllowe
 import {authThrottle} from '@/lib/server/auth-throttle';
 import {ownProfileView} from '@/lib/core/own-profile';
 import {isReservedHandle} from '@/lib/core/phase2-rules';
-import { revokeSession, session, setSession, clearSession, sameOrigin, errorResponse, safeHeaders } from '@/lib/server/session';
+import { revokeSession, resetOnboardingSession, session, setSession, clearSession, sameOrigin, errorResponse, safeHeaders } from '@/lib/server/session';
 
 export const runtime='nodejs';
 const emailSchema=z.string().trim().toLowerCase().email().max(254);
@@ -43,6 +43,23 @@ export async function POST(request:NextRequest){
  if(!request.headers.get('content-type')?.includes('application/json')||Number(request.headers.get('content-length')||0)>8192)return errorResponse(400,'Invalid request');
  let raw:unknown;try{const reader=request.body?.getReader();if(!reader)return errorResponse(400,'Invalid JSON');const chunks:Uint8Array[]=[];let size=0;try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return errorResponse(400,'Invalid request')}chunks.push(value)}}finally{reader.releaseLock()}raw=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return errorResponse(400,'Invalid JSON')}
  const action=(raw as {action?:string})?.action;
+ if(action==='replayOnboarding'){
+  // Self-service only: derive identity from the verified cookie, never request data.
+  const user=await session(request),cookie=request.cookies.get('cc_session')?.value;
+  if(!user||!cookie)return errorResponse(401,'Sign in required');
+  try{
+   await resetOnboardingSession(user.uid,cookie);
+   const binding=request.cookies.get(PUSH_COOKIE)?.value;
+   if(binding)await revokePush(user.uid,binding).catch(()=>console.error('Push replay cleanup failed'));
+   const response=NextResponse.json({ok:true},{headers:safeHeaders});
+   clearSession(response);
+   response.cookies.set(INTRO_COOKIE,'',{...cookieOptions,expires:new Date(0),maxAge:0});
+   response.cookies.delete(otpCookie);
+   response.cookies.delete(PUSH_COOKIE);
+   response.cookies.delete(REFERRAL_COOKIE);
+   return response;
+  }catch{return errorResponse(503,'Unable to reset onboarding. Please retry.')}
+ }
  if(action==='logout'){
   const cookie=request.cookies.get('cc_session')?.value,binding=request.cookies.get(PUSH_COOKIE)?.value;
   if(cookie){try{

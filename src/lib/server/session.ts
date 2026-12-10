@@ -1,9 +1,9 @@
 import 'server-only';
 import {createHash} from 'node:crypto';
-import {Timestamp} from 'firebase-admin/firestore';
+import {FieldValue,Timestamp} from 'firebase-admin/firestore';
 import {NextRequest,NextResponse} from 'next/server';
 import {auth,db} from './services';
-import {pendingRules} from '../core/rules-onboarding';
+import {pendingRules,RULES_VERSION} from '../core/rules-onboarding';
 import {isRevoked} from '../core/session-denylist';
 import {isAllowedEmail} from '../student-email';
 export const safeHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
@@ -14,6 +14,17 @@ export async function sessionRevoked(cookie:string){const doc=await db().collect
 export async function revokeSession(cookie:string){
  // The five-day upper bound covers every session cookie this application issues.
  await db().collection('revokedSessions').doc(digest(cookie)).set({expiresAt:Timestamp.fromMillis(Date.now()+5*86400000)});
+}
+/** Reset only onboarding progress and revoke the requesting session in one transaction.
+ * Caller must have already verified the signed session and its owner. */
+export async function resetOnboardingSession(uid:string,cookie:string){
+ const store=db(),profile=store.collection('users').doc(uid),revocation=store.collection('revokedSessions').doc(digest(cookie));
+ await store.runTransaction(async tx=>{
+  const [student,revoked]=await Promise.all([tx.get(profile),tx.get(revocation)]);
+  if(!student.exists||student.data()?.deletedAt||student.data()?.suspendedAt||revoked.exists)throw Error('Account or session unavailable');
+  tx.update(profile,{rulesOnboarding:{version:RULES_VERSION,next:0},introductionVersion:FieldValue.delete(),introductionCompleted:FieldValue.delete(),introductionCompletedAt:FieldValue.delete()});
+  tx.set(revocation,{expiresAt:Timestamp.fromMillis(Date.now()+5*86400000)});
+ });
 }
 export async function session(request:NextRequest){
  const cookie=request.cookies.get('cc_session')?.value;if(!cookie)return null;
