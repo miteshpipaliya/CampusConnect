@@ -82,3 +82,41 @@ test('update popup and refresh confirmation are centered at phone, tablet and de
  await notice.getByRole('button',{name:'Later'}).click();
  await expect(notice).toHaveCount(0);
 });
+
+test('confirmed page update refreshes only the requesting window even if the worker defers',async({page,request})=>{
+ const current=(await (await request.get('/api/version')).json()).version;
+ let outdated=true;
+ await page.route('**/api/version',route=>route.fulfill({json:{version:outdated?'new-deployment-for-reload-test':current}}));
+ await page.addInitScript(()=>{
+  const serviceWorker=new EventTarget();
+  const waiting={state:'installed',postMessage:(message:{type:string})=>{
+   if(message.type!=='SKIP_WAITING')return;
+   sessionStorage.setItem('cc-test-skip-count',String(Number(sessionStorage.getItem('cc-test-skip-count')||0)+1));
+   serviceWorker.dispatchEvent(new MessageEvent('message',{data:{type:'CC_UPDATE_DEFERRED'}}));
+  }};
+  const registration={waiting,update:async()=>{}};
+  Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:Object.assign(serviceWorker,{controller:{},register:async()=>{sessionStorage.setItem('cc-test-registered','yes');return registration}})});
+ });
+ await page.goto('/');
+ const notice=page.getByRole('complementary',{name:'CampusConnect update'});
+ await expect(notice).toBeVisible({timeout:15000});
+ await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('cc-test-registered'))).toBe('yes');
+ await notice.getByRole('button',{name:'Update now'}).click();
+ // No update while a media/editor dialog is open.
+ await page.evaluate(()=>{const dialog=document.createElement('div');dialog.id='cc-test-editor';dialog.setAttribute('aria-modal','true');document.body.append(dialog)});
+ await notice.getByRole('button',{name:'Refresh & update'}).click();
+ await expect(notice.getByRole('status')).toContainText('Finish your media');
+ expect(await page.evaluate(()=>sessionStorage.getItem('cc-test-skip-count'))).toBeNull();
+ await page.evaluate(()=>document.getElementById('cc-test-editor')?.remove());
+ outdated=false;
+ const refreshed=page.waitForEvent('framenavigated',{predicate:frame=>frame===page.mainFrame()});
+ await notice.getByRole('button',{name:'Refresh & update'}).click();
+ await refreshed;
+ await page.waitForLoadState('load');
+ await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();
+ expect(await page.evaluate(()=>sessionStorage.getItem('cc-test-skip-count'))).toBe('1');
+ // A still-waiting worker must not bring back the prompt on the current page.
+ await expect(notice).toHaveCount(0);
+ await page.evaluate(()=>navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
+ await expect(notice).toHaveCount(0);
+});
