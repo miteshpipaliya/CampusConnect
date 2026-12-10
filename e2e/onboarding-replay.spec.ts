@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 test.use({serviceWorkers:'block'});
 test('authenticated student can confirm onboarding replay without deleting their account',async({page})=>{
- let replayed=false,actions:string[]=[];
+ let replayed=false;const actions:string[]=[];
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(path==='/api/auth'&&route.request().method()==='POST'){
