@@ -1,0 +1,1 @@
+export const brand={name:'CampusConnect',shortName:'CampusConnect',tagline:'Connect. Share. Discover.',description:'A modern social platform to share your moments, discover new people and stay connected.',logo:'/cc-mark.svg',primary:'#7C3AED',background:'#080A0F',supportEmail:process.env.NEXT_PUBLIC_SUPPORT_EMAIL||'',publicUrl:process.env.NEXT_PUBLIC_APP_URL||''} as const;

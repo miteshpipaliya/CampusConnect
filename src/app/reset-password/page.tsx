@@ -1,1 +1,2 @@
-export { default } from '../login/page';
+import {AuthShell} from '@/components/auth/auth-shell';
+export default function Page(){return <AuthShell mode="reset"/>}
