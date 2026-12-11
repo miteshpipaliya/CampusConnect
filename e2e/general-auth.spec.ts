@@ -55,3 +55,21 @@ test('floating feature cards adapt to viewport and authentication state',async({
  await page.getByRole('button',{name:'Close authentication'}).click();
  await expect(cards).toHaveCount(7);
 });
+
+test('public feature navigation is compact and links to all core feature details',async({page})=>{
+ await page.goto('/');
+ const quick=page.getByRole('region',{name:'Social features'});
+ await expect(quick.getByRole('link')).toHaveCount(7);
+ await expect(page.getByText('Everything for your social life.',{exact:true})).toHaveCount(0);
+ await quick.getByRole('link',{name:'Posts',exact:true}).click();
+ await expect(page).toHaveURL(/\/features#posts$/);
+ await expect(page.getByRole('heading',{name:'Posts',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{level:3})).toHaveCount(10);
+ for(const width of [1440,768,390,320]){
+  await page.setViewportSize({width,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ }
+ await page.getByRole('link',{name:'Get started',exact:true}).click();
+ await expect(page).toHaveURL(/auth=register/);
+ await expect(page.getByLabel('Email address')).toBeVisible();
+});
