@@ -5,7 +5,7 @@ export function AdminReports(){
  const [items,setItems]=useState<Report[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
  const load=async()=>{const r=await fetch('/api/admin/reports',{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.error||'Unavailable');setItems(d.items||[])};
  useEffect(()=>{void load().catch(e=>setError(e instanceof Error?e.message:'Moderation unavailable'))},[]);
- async function act(id:string,action:'dismiss'|'remove-content'|'disable-account'){
+ async function act(id:string,action:'dismiss'|'remove-content'){
   if(action!=='dismiss'&&!window.confirm('Confirm moderation action: '+action+'?'))return;
   setBusy(true);setError('');
   try{const r=await fetch('/api/admin/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action})}),d=await r.json();if(!r.ok)throw Error(d.error||'Action unavailable');setNotice(action+' completed');await load()}
@@ -17,7 +17,7 @@ export function AdminReports(){
    <div style={{display:'flex',gap:10,marginTop:10}}>
     <button disabled={busy} onClick={()=>void act(item.id,'dismiss')}>Dismiss</button>
     {item.targetType!=='user'&&<button disabled={busy} onClick={()=>void act(item.id,'remove-content')}>Remove content</button>}
-    {item.targetType==='user'&&<button disabled={busy} onClick={()=>void act(item.id,'disable-account')}>Disable account</button>}
+    {item.targetType==='user'&&<small>Review the account in Users before applying a restriction.</small>}
    </div>
   </article>)}
  </section>;
