@@ -1,7 +1,5 @@
-import {completedIntroduction} from './intro-fixture';
 import {test,expect} from '@playwright/test';
 test('login renders and security headers are present',async({page})=>{
- await completedIntroduction(page);
  const response=await page.goto('/login');
  expect(response?.status()).toBe(200);
  await expect(page.locator('body')).toBeVisible();
@@ -21,4 +19,4 @@ test('cron rejects requests without authorization',async({request})=>{
  expect(await response.json()).toHaveProperty('error');
 });
 
-test('unverified visitors cannot skip the introduction via direct login or registration',async({page})=>{for(const path of ['/login','/register']){await page.goto(path);await expect(page).toHaveURL(/\/$/);await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();await expect(page.locator('input[type=password]')).toHaveCount(0)}});
+test('public login and registration are directly accessible without entrance audio',async({page})=>{for(const path of ['/','/login','/register','/forgot-password']){await page.goto(path);await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.locator('audio')).toHaveCount(0);await expect(page.locator('body')).not.toContainText(/WELCOME TO BVM|Enter Campus/i)}await page.goto('/enter');await expect(page).toHaveURL(/\/login$/)});

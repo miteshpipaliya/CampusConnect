@@ -45,7 +45,7 @@ export async function POST(request:NextRequest){
    const identity=await auth().verifySessionCookie(cookie).catch(error=>{if(['auth/argument-error','auth/invalid-session-cookie','auth/session-cookie-expired'].includes((error as {code?:string}).code||''))return null;throw error});
    if(identity){if(binding)await revokePush(identity.uid,binding).catch(()=>console.error('Push logout cleanup failed'));await revokeSession(cookie)}
   }catch{return errorResponse(503,'Sign-out unavailable. Please retry')}}
-  const r=NextResponse.json({ok:true},{headers:safeHeaders});clearSession(r);r.cookies.delete(otpCookie);r.cookies.delete(PUSH_COOKIE);r.cookies.delete('cc_intro');r.cookies.delete('cc_referral');return r
+  const r=NextResponse.json({ok:true},{headers:safeHeaders});clearSession(r);r.cookies.delete(otpCookie);r.cookies.delete(PUSH_COOKIE);r.cookies.delete('cc_intro_v4');r.cookies.delete('cc_referral');return r
  }
  if(action==='loginPassword'){
   const parsed=z.object({email:emailSchema,password:z.string().min(1).max(128)}).safeParse(raw);
