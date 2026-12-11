@@ -25,7 +25,6 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
  const checked=await guard(req,{admin:true,write:true,schema,rateLimit:{key:'admin-moderation:{uid}',limit:60,windowSec:3600}});
  if(!checked.ok)return checked.response;
- if(!await permitted(checked.user.uid))return errorResponse(403,'Administrator access required');
  const {id,action}=parsedInput<z.infer<typeof schema>>(checked),store=db(),ref=store.collection('reports').doc(id),report=await ref.get();
  if(!report.exists)return errorResponse(404,'Report unavailable');
  const details=report.data()!,targetType=String(details.targetType||''),targetId=String(details.targetId||'');
