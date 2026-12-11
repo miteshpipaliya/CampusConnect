@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {clientIp} from './auth-throttle';
 import {NextRequest,NextResponse} from 'next/server';
 import type {ZodType} from 'zod';
-import {session,sameOrigin,errorResponse,safeHeaders} from './session';
+import {session,verifiedSession,sameOrigin,errorResponse,safeHeaders} from './session';
 import {checkRateLimit} from './rate-limit';
 import {userRateKey,ipRateKey} from '../core/rate-key';
 export type GuardOptions={write?:boolean;schema?:ZodType;invalidMessage?:string;rateLimit?:{key:string;limit:number;windowSec:number};admin?:boolean;ipRateLimit?:{limit:number;windowSec:number}};
@@ -11,7 +11,7 @@ type AuthUser=NonNullable<Awaited<ReturnType<typeof session>>>;
 export async function guard(request:NextRequest,opts:GuardOptions={}):Promise<{ok:true;user:AuthUser;input:unknown;ip:string}|{ok:false;response:NextResponse}>{
  if(opts.write&&!sameOrigin(request))return {ok:false,response:errorResponse(403,'Untrusted request origin')};
  const user=await session(request);
- if(!user)return {ok:false,response:errorResponse(401,'Sign in required')};
+ if(!user){const identity=await verifiedSession(request.cookies.get('cc_session')?.value);if(identity?.moderation.status==='temporarily_suspended')return {ok:false,response:NextResponse.json({error:'Account temporarily suspended',code:'ACCOUNT_TEMPORARILY_SUSPENDED'},{status:403,headers:safeHeaders})};return {ok:false,response:errorResponse(401,'Sign in required')};}
  if(opts.admin&&!user.admin)return {ok:false,response:errorResponse(403,'Administrator access required')};
  let input:unknown=null;
  if(opts.schema){
