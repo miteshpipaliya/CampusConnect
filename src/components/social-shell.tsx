@@ -10,6 +10,7 @@ import '@/app/notifications-upgrade.css';
 import '@/app/explore-upgrade.css';
 import {NotificationsFeed} from './notifications-feed';
 import {BrandMark} from './brand-mark';
+import {brand} from '@/config/brand';
 import { usePathname, useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import {Menu,Send,ImagePlus,Film,Camera} from 'lucide-react';
 import {NavIcon} from './icons/nav-icons';
@@ -35,9 +36,9 @@ const links:NavItem[]=[{label:'Home',href:'/home'},{label:'Reels',href:'/reels'}
 const mobileLabels=new Set(['Home','Reels','Messages','Search','Profile']);
 function Badge({count,label,mobile=false}:{count:number;label:string;mobile?:boolean}){const value=badgeLabel(count,mobile);return value?<b className="cc-nav-badge" aria-label={label} title={count+' '+label.toLowerCase()}>{value}</b>:null}
 function Brand({ compact = false }: { compact?: boolean }) {
-  return <Link href="/home" className={'cc-brand' + (compact ? ' cc-brand-mobile' : '')} aria-label="CampusConnect home">
+  return <Link href="/home" className={'cc-brand' + (compact ? ' cc-brand-mobile' : '')} aria-label={brand.name+" home"}>
     <BrandMark/>
-    <span className="cc-wordmark">CampusConnect</span>
+    <span className="cc-wordmark">{brand.name}</span>
   </Link>;
 }
 function Nav({ pathname, section, mobile = false, counts, account, onPanel }: { pathname: string; section:string; mobile?: boolean; counts:{unread:number;unreadMessages:number};account?:{handle:string;avatarMediaId:string|null};onPanel?:(name:'notifications')=>void }) {
@@ -64,7 +65,7 @@ function FollowSuggestion({handle}:{handle:string}){const [status,setStatus]=use
 function Suggestions({handle,avatarMediaId}:{handle:string;avatarMediaId:string|null}){
  const [members,setMembers]=useState<Array<{handle:string;name:string;avatarMediaId?:string|null;avatarUrl?:string|null;reason?:string}>>([]);
  useEffect(()=>{let active=true;fetch('/api/suggestions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(active&&Array.isArray(d?.members))setMembers(d.members.filter((m:{handle:string})=>m.handle&&m.handle!==handle).slice(0,8))}).catch(()=>{});return()=>{active=false}},[handle]);
- return <aside className="cc-suggestions"><div className="cc-me"><Avatar user={{handle,avatarMediaId}} size={44}/><div><Link href="/profile/me"><b>@{handle}</b></Link><small>Your profile</small></div><Link href="/profile/me" >Profile</Link></div><div className="cc-suggestion-heading">Suggested for you</div>{members.length?members.map(m=><div className="cc-suggested" key={m.handle}><Avatar user={{name:m.name,handle:m.handle,avatarMediaId:m.avatarMediaId??null,avatarUrl:m.avatarUrl??null}} size={44}/><div><Link href={'/profile/'+encodeURIComponent(m.handle)}><b>@{m.handle}</b></Link><small>{m.reason||m.name}</small></div><FollowSuggestion handle={m.handle}/></div>):<p style={{fontSize:12,color:'#aaa'}}>No other campus members found.</p>}</aside>;
+ return <aside className="cc-suggestions"><div className="cc-me"><Avatar user={{handle,avatarMediaId}} size={44}/><div><Link href="/profile/me"><b>@{handle}</b></Link><small>Your profile</small></div><Link href="/profile/me" >Profile</Link></div><div className="cc-suggestion-heading">Suggested for you</div>{members.length?members.map(m=><div className="cc-suggested" key={m.handle}><Avatar user={{name:m.name,handle:m.handle,avatarMediaId:m.avatarMediaId??null,avatarUrl:m.avatarUrl??null}} size={44}/><div><Link href={'/profile/'+encodeURIComponent(m.handle)}><b>@{m.handle}</b></Link><small>{m.reason||m.name}</small></div><FollowSuggestion handle={m.handle}/></div>):<p style={{fontSize:12,color:'#aaa'}}>No other members found.</p>}</aside>;
 }
 
 export default function SocialShell({ children }: { children: ReactNode }) {
@@ -121,7 +122,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
 
     </aside>
     <main className="cc-main" id="main-content">
-      <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label="CampusConnect home">CampusConnect</Link><div className="cc-mobile-home-actions"><InstallPrompt variant="icon"/><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></div></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
+      <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label={brand.name+" home"}>{brand.name}</Link><div className="cc-mobile-home-actions"><InstallPrompt variant="icon"/><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></div></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
       <OfflineBanner/><div className="cc-page">{children}</div>
     </main>
     {!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { auth, db, identityKey } from '@/lib/server/services';
 import {isAllowedEmail} from '@/lib/student-email';
+import {brand} from '@/config/brand';
 import {authThrottle} from '@/lib/server/auth-throttle';
 import {ownProfileView} from '@/lib/core/own-profile';
 import {isReservedHandle} from '@/lib/core/phase2-rules';
@@ -77,16 +78,16 @@ export async function POST(request:NextRequest){
     if(data&&typeof data.windowStart==='number'&&now-data.windowStart<3600000&&data.sends>=5)throw Error('LIMIT');
     tx.set(ref,{email,codeHash:digest(email+':'+nonce+':'+code),nonce,expires:now+600000,lastSent:now,windowStart:data&&now-data.windowStart<3600000?data.windowStart:now,sends:data&&now-data.windowStart<3600000?data.sends+1:1,attempts:0,verified:false,used:false});
    });
-   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey},body:JSON.stringify({from:sender.includes('<')?sender:`CampusConnect <${sender}>`,to:[email],subject:'Your CampusConnect verification code',text:'Your CampusConnect verification code is '+code+'. It expires in 10 minutes. Do not share it.'}),cache:'no-store'});
+   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+apiKey},body:JSON.stringify({from:sender.includes('<')?sender:`${brand.name} <${sender}>`,to:[email],subject:'Your '+brand.name+' verification code',text:'Your '+brand.name+' verification code is '+code+'. It expires in 10 minutes. Do not share it.'}),cache:'no-store'});
    if(!r.ok){
     const failure=await r.json().catch(()=>null) as {name?:unknown;statusCode?:unknown}|null;
     const providerCode=typeof failure?.name==='string'?failure.name:'unknown';
     console.error('Resend OTP delivery rejected',{status:r.status,providerCode});
     await ref.delete().catch(()=>{});
-    if(r.status===401||r.status===403)return errorResponse(502,'Email provider authorization failed. Check the Resend API key and verified sending domain.');
-    if(r.status===422)return errorResponse(502,'Resend rejected the sender or recipient. Check the verified domain and RESEND_FROM_EMAIL.');
+    if(r.status===401||r.status===403)return errorResponse(502,'Email delivery is temporarily unavailable. Please try again later.');
+    if(r.status===422)return errorResponse(502,'Email delivery could not be completed. Check your address and try again.');
     if(r.status===429)return errorResponse(503,'Email provider rate limit reached. Please try again later.');
-    return errorResponse(502,'Email delivery failed. Check Resend email logs and Vercel function logs.');
+    return errorResponse(502,'Email delivery failed. Please try again later.');
    }
    return NextResponse.json({ok:true,message:'A six-digit verification code was sent to your email.'},{headers:safeHeaders});
   }catch(e){if(e instanceof Error&&e.message==='COOLDOWN')return errorResponse(429,'Wait 60 seconds before requesting another code');if(e instanceof Error&&e.message==='LIMIT')return errorResponse(429,'Too many codes requested. Try again in one hour');return errorResponse(503,'Unable to send verification code')}
@@ -128,6 +129,8 @@ export async function POST(request:NextRequest){
    const existingProfile=user?await db().collection('users').doc(user.uid).get():null;
    if(user?.disabled||existingProfile?.data()?.deletedAt||existingProfile?.data()?.suspendedAt)return errorResponse(403,'Account unavailable');
    if(!existingProfile?.exists){
+    // Explicitly activate public registration only on an isolated or approved deployment.
+    if(process.env.OPEN_REGISTRATION_ENABLED!=='true')return errorResponse(403,'New account registration is not enabled on this deployment');
     if(!parsed.data.profile)return errorResponse(400,'Complete your profile first');
     const p=parsed.data.profile;
     if(!user)user=await auth().createUser({email,emailVerified:true,disabled:false,password:parsed.data.password});
