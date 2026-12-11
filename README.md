@@ -1,30 +1,14 @@
 # CampusConnect
 
-CampusConnect is an Instagram-inspired private BVM campus social application. It uses **Next.js 15 / React 19, Firebase Authentication and Firestore, private Cloudflare R2 media storage, and Stream Chat**. The active social UI uses server-backed APIs for posts, stories, Reels, profiles, search, chat and notifications.
+CampusConnect is a general-purpose, Instagram-inspired social networking PWA. This sale-audit branch retains Next.js 15/React 19/TypeScript and Node.js 24, Firebase Authentication/Firestore, private Cloudflare R2, Stream Chat, Resend OTP and optional FCM. Posts, stories, Reels, profiles, search, messages, notifications and moderation remain the intended supported features; see manual QA and limitations for actual verification. The product landing page now accepts ordinary email addresses without an audio gate; registration requires verified OTP, profile, consent and password. New accounts require explicit OPEN_REGISTRATION_ENABLED=true after isolated-data and legal review. Existing verified accounts remain eligible.
 
-## Repository and environments
-Production runs at [campusconnectbvm.online](https://campusconnectbvm.online). Feature development occurs on reviewed GitHub branches; `main` is production source. **Audit branch `12-adudit`** is isolated and has [draft PR #34](https://github.com/miteshpipaliya/CampusConnect/pull/34); it is not automatically production code.
+## Setup and handover
+- [Clean setup](docs/SETUP_GUIDE.md)
+- [Provider configuration](docs/INTEGRATIONS_SETUP.md)
+- [Buyer handover](docs/BUYER_HANDOVER.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Architecture](ARCHITECTURE.md)
+- [Real-device QA](docs/MANUAL_QA.md)
+- [PWA](docs/PWA.md)
 
-## Development
-Use Node.js 24 (GitHub CI version). Configure only the required environment variables locally in a gitignored `.env.local`; see `.env.example`, never commit secrets.
-
-```sh
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run audit
-npm run build
-npm run dev
-```
-
-Firebase migrations, index changes, Stream permissions and R2 configuration require operator approval and a staging environment. Unit tests and a successful build do not establish real account or media delivery correctness. Follow [Manual QA](docs/MANUAL_QA.md) for cross-account acceptance.
-
-The `STREAM_CLIENT_TOKENS_ENABLED` flag is disabled by default until live client permission testing is approved; the existing REST fallback remains available. See `PROGRESS.md`, `ARCHITECTURE.md`, `SECURITY.md` and `KNOWN_RISKS.md` for current facts and limitations.
-
-## Audit release policy
-Audit work is intentionally separate from `main`. Only merge PR #34 after current-head CI, Ready Vercel preview, signed-in acceptance, Firebase index readiness, Stream/R2 tests and independent review.
-
-
-## Progressive Web App
-See [PWA architecture and device QA](docs/PWA.md). iOS push requires an installed app on 16.4+ and may require a separate login. Push is generic; offline mode never caches private content. Versioned caches, no-cache worker delivery and user-confirmed updates mitigate stale workers.
+Run npm ci, npm run lint, npm run typecheck, npm test, npm run audit, npm run build and npm run test:e2e. Use Node.js 24. Copy .env.example into a gitignored .env.local and configure your own services. Keep preview and production isolated; never include credentials or private student data in a demo. The existing production branch/domain are not modified by sale-audit. No third-party account ownership is automatically transferred.

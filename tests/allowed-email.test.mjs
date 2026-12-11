@@ -1,7 +1,2 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {isAllowedEmail} from '../src/lib/student-email.ts';
-test('campus emails allowed and arbitrary gmail rejected',()=>{
- assert.equal(isAllowedEmail('26el309@bvmengineering.ac.in'),true);
- assert.equal(isAllowedEmail('random@gmail.com'),false);
- assert.equal(isAllowedEmail('TAUSHALQUERY@GMAIL.COM'),false);
- assert.equal(isAllowedEmail('tester@example.com','tester@example.com'),true);
-});
+test('valid general email addresses, including previous institutional users, are accepted',()=>{for(const email of ['someone@gmail.com','User+label@outlook.com','person@university.edu',' user@company.example '])assert.equal(isAllowedEmail(email),true,email);for(const email of ['','invalid','a@b','a@@example.com','a @example.com','a@example..com','a@.example.com','a'.repeat(255)+'@example.com'])assert.equal(isAllowedEmail(email),false,email)});

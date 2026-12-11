@@ -52,8 +52,6 @@ export function ProfileSettings(){
  <label>Full name<input required minLength={2} maxLength={70} value={profile.name} onChange={e=>change('name',e.target.value)}/></label>
  <label>Bio<textarea maxLength={150} rows={4} value={profile.bio} onChange={e=>change('bio',e.target.value)}/></label>
  <label>Website<input type="url" placeholder="https://example.com" maxLength={200} value={profile.website} onChange={e=>change('website',e.target.value)}/></label>
- <label>Branch (verified)<input value={profile.branch} readOnly aria-readonly="true"/></label>
- <label>Division (verified)<input value={profile.division} readOnly aria-readonly="true"/></label>
  <label>Relationship status<select value={profile.relationshipStatus} onChange={e=>change('relationshipStatus',e.target.value)}>{['','Single','In Relationship','Engaged','Married','Situationship'].map(x=><option key={x} value={x}>{x||'Not specified'}</option>)}</select></label>
  <label>Relationship visibility<select value={profile.relationshipVisibility} onChange={e=>change('relationshipVisibility',e.target.value as Profile['relationshipVisibility'])}><option value="me">Only me</option><option value="followers">Followers</option><option value="campus">Campus</option></select></label>
  <label>Account privacy<select value={profile.privacy} onChange={e=>change('privacy',e.target.value as Profile['privacy'])}><option value="campus">Campus visible</option><option value="private">Private</option></select></label>

@@ -10,7 +10,7 @@ export function CampusDashboard(){
   return()=>{alive=false};
  },[range]);
  const series=data?.series||[],peak=Math.max(1,...series.map(d=>d.views+d.profileVisits+d.storyViews));
- return <section className="cc-dashboard"><header><h1>Your campus dashboard</h1><div><button aria-pressed={range===7} onClick={()=>setRange(7)}>7 days</button><button aria-pressed={range===30} onClick={()=>setRange(30)}>30 days</button></div></header>
+ return <section className="cc-dashboard"><header><h1>Your activity dashboard</h1><div><button aria-pressed={range===7} onClick={()=>setRange(7)}>7 days</button><button aria-pressed={range===30} onClick={()=>setRange(30)}>30 days</button></div></header>
   {loading&&<p>Loading statistics…</p>}{error&&<p role="alert">{error}</p>}
   {data&&<><div className="cc-dashboard-counters">{Object.entries(data.totals).map(([name,value])=><div key={name}><small>{name}</small><strong>{value.toLocaleString()}</strong></div>)}</div>
    <h2>Recent activity</h2>

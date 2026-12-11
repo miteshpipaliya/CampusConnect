@@ -13,7 +13,7 @@ export async function hydrateAvatars(uids:string[],viewerUid:string):Promise<Rec
  for(const user of users){
   if(!user.exists||user.data()?.deletedAt)continue;
   const data=user.data()!,mediaId=typeof data.avatarMediaId==='string'?data.avatarMediaId:null;
-  result[user.id]={handle:String(data.handle||''),name:String(data.name||data.handle||'Student'),avatarMediaId:mediaId,verified:data.verified===true,avatarUrl:mediaId?urls[mediaId]?.url??null:null};
+  result[user.id]={handle:String(data.handle||''),name:String(data.name||data.handle||'Member'),avatarMediaId:mediaId,verified:false,avatarUrl:mediaId?urls[mediaId]?.url??null:null};
  }
  return result;
 }

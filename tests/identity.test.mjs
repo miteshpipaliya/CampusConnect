@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isAllowedEmail,validateHandle,validateBio,nameTokens} from '../src/lib/core/identity.ts';
 
-test('profile email policy includes institutional and explicitly allowlisted testers',()=>{
- assert.equal(isAllowedEmail('24cp12345@bvmengineering.ac.in'),true);
- assert.equal(isAllowedEmail('someone@gmail.com'),false);
- assert.equal(isAllowedEmail('someone@gmail.com',['someone@gmail.com']),true);
+test('profile email validation accepts general providers',()=>{
+ assert.equal(isAllowedEmail('person@university.edu'),true);
+ assert.equal(isAllowedEmail('someone@gmail.com'),true);
+ assert.equal(isAllowedEmail('invalid'),false);
 });
 test('username and bio validation rejects malformed profile fields',()=>{
  assert.equal(validateHandle('Student_24'),true);

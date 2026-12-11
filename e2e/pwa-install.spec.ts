@@ -4,20 +4,11 @@ async function signedIn(page:Page){
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname;
   if(path==='/api/version')return route.continue();
-  const data=path==='/api/auth'?{user:{uid:'pwa-test-student',profile:{handle:'pwastudent',avatarMediaId:null},rulesOnboarding:{required:false,step:5}}}:path==='/api/settings'?{settings:{theme:'dark'}}:path==='/api/notifications/summary'?{unread:0,unreadMessages:0}:path==='/api/chat'?{conversations:[]}:path==='/api/posts'?{posts:[],nextCursor:null}:path==='/api/stories/tray'?{groups:[]}:path==='/api/suggestions'?{members:[]}:path==='/api/referrals'?{status:'closed'}:{};
+  const data=path==='/api/auth'?{user:{uid:'pwa-test-student',profile:{handle:'pwastudent',avatarMediaId:null}}}:path==='/api/settings'?{settings:{theme:'dark'}}:path==='/api/notifications/summary'?{unread:0,unreadMessages:0}:path==='/api/chat'?{conversations:[]}:path==='/api/posts'?{posts:[],nextCursor:null}:path==='/api/stories/tray'?{groups:[]}:path==='/api/suggestions'?{members:[]}:{};
   return route.fulfill({status:path==='/api/chat/token'?403:200,json:data});
  });
 }
-test('public welcome page retains centered Enter Campus and has no install CTA',async({page})=>{
- await page.goto('/');
- for(const [width,height] of [[1440,900],[390,844],[768,1024]] as const){
-  await page.setViewportSize({width,height});
-  const enter=page.getByRole('link',{name:'ENTER CAMPUS'});await expect(enter).toBeVisible();
-  await expect(page.getByRole('button',{name:'Install CampusConnect',exact:true})).toHaveCount(0);
-  await expect(page.locator('.cc-campus-entry-actions')).toHaveCount(0);
-  const b=await enter.boundingBox();expect(b&&Math.abs(b.x+b.width/2-width/2)<3).toBeTruthy();
- }
-});
+test('public authentication page is responsive and has no install CTA',async({page})=>{await page.goto('/');for(const [width,height] of [[1440,900],[390,844],[768,1024],[1920,1080]] as const){await page.setViewportSize({width,height});await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.getByRole('button',{name:'Install CampusConnect',exact:true})).toHaveCount(0);await expect(page.locator('audio')).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()}});
 test('signed-in Settings native installation prompt is called only on click',async({page})=>{
  await signedIn(page);
  await page.addInitScript(()=>{Object.defineProperty(window,'ccPromptCalls',{value:0,writable:true});});
@@ -49,7 +40,7 @@ test('accepted native installation hides prompt only after appinstalled',async({
 test('new deployment offers Later without forcing reload',async({page})=>{
  await page.route('**/api/version',route=>route.fulfill({json:{version:'different-deployed-version-for-test'}}));
  await page.goto('/');await expect(page.getByRole('button',{name:'Update now',exact:true})).toBeVisible({timeout:15000});
- await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();
+ await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByLabel('Email address')).toBeVisible();
 });
 
 test('signed-in home displays install shortcut at desktop and mobile sizes',async({page})=>{
@@ -113,7 +104,7 @@ test('confirmed page update refreshes only the requesting window even if the wor
  await notice.getByRole('button',{name:'Refresh & update'}).click();
  await refreshed;
  await page.waitForLoadState('load');
- await expect(page.getByRole('link',{name:'ENTER CAMPUS'})).toBeVisible();
+ await expect(page.getByLabel('Email address')).toBeVisible();
  expect(await page.evaluate(()=>sessionStorage.getItem('cc-test-skip-count'))).toBe('1');
  // A still-waiting worker must not bring back the prompt on the current page.
  await expect(notice).toHaveCount(0);

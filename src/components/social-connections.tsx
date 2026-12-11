@@ -12,7 +12,7 @@ export function SocialConnections({handle,initialTab='followers'}:{handle?:strin
  },[tab,handle]);
  return <section style={{padding:20,maxWidth:680,margin:'0 auto'}}><h2>Campus connections</h2>
   <nav aria-label="Connections" style={{display:'flex',gap:12,marginBottom:18}}>{(['followers','following','suggestions'] as const).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>setTab(t)}>{t==='suggestions'?'Suggested students':t}</button>)}</nav>
-  {busy?<p>Loading…</p>:members.length===0?<p>No students to show yet.</p>:members.map(m=><div key={m.uid} style={{padding:12,display:'flex',justifyContent:'space-between',gap:16,borderBottom:'1px solid #333'}}><div><Link href={'/profile/'+encodeURIComponent(m.handle)}>@{m.handle}</Link><div>{m.name}{m.branch?' · '+m.branch:''}</div></div>{m.private&&<small>Private</small>}</div>)}
+  {busy?<p>Loading…</p>:members.length===0?<p>No members to show yet.</p>:members.map(m=><div key={m.uid} style={{padding:12,display:'flex',justifyContent:'space-between',gap:16,borderBottom:'1px solid #333'}}><div><Link href={'/profile/'+encodeURIComponent(m.handle)}>@{m.handle}</Link><div>{m.name}</div></div>{m.private&&<small>Private</small>}</div>)}
   {error&&<p role="alert">{error}</p>}
  </section>
 }

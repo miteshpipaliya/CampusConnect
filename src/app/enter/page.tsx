@@ -1,2 +1,2 @@
-import {IntroScene} from '@/components/campus/intro-scene';
-export default function EnterPage(){return <IntroScene/>}
+import {redirect} from 'next/navigation';
+export default function EnterPage(){redirect('/login')}
