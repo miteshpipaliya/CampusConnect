@@ -1,4 +1,4 @@
-const fields=['handle','name','bio','website','branch','division','degree','avatarMediaId','privacy','isPrivate','relationshipStatus','relationshipVisibility','createdAt','verifiedInstitutionalEmail','verified'] as const;
+const fields=['handle','name','bio','website','branch','division','degree','avatarMediaId','privacy','isPrivate','relationshipStatus','relationshipVisibility','createdAt','verified'] as const;
 const counterFields=['posts','followers','following','likes','reels','stories','reposts'] as const;
 export function ownProfileView(data:Record<string,unknown>|undefined):Record<string,unknown>|null{
  if(!data)return null;const out:Record<string,unknown>={};for(const key of fields)if(Object.hasOwn(data,key))out[key]=data[key];

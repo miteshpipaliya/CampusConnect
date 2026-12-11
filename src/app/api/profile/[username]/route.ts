@@ -1,6 +1,6 @@
 import {readLimit} from '@/lib/server/read-limit';
 import {NextRequest,NextResponse,after} from 'next/server';
-import {db,auth} from '@/lib/server/services';
+import {db} from '@/lib/server/services';
 import {canViewAuthor,isBlockedEitherWay,canViewMany} from '@/lib/server/privacy';
 import {isPrivateAccount} from '@/lib/core/privacy-rules';
 import {hydrateAvatars} from '@/lib/server/avatar-hydration';
@@ -21,11 +21,11 @@ async function readRoute(request:NextRequest,{params}:{params:Promise<{username:
   if(!target?.exists||target.data()?.deletedAt||await isBlockedEitherWay(user.uid,target.id))return errorResponse(404,'Profile not found');
   const d=target.data()!,allowed=await canViewAuthor(user.uid,target.id);
   if(!self)after(()=>recordProfileVisit(target.id,user.uid).catch(()=>{}));
-  const {handle,name,branch,division,bio='',relationshipStatus='',relationshipVisibility='me',avatarMediaId=null}=d;
+  const {handle,name,bio='',relationshipStatus='',relationshipVisibility='me',avatarMediaId=null}=d;
   const [avatarMap,follow,verification]=await Promise.all([
    hydrateAvatars([target.id],user.uid),
    store.collection('follows').doc(user.uid+'_'+target.id).get(),
-   auth().getUser(target.id).then(record=>Boolean(record.emailVerified&&record.email?.toLowerCase().endsWith('@bvmengineering.ac.in'))).catch(()=>false)
+   Promise.resolve(false)
   ]);
   const avatarUrl=avatarMap[target.id]?.avatarUrl??null;
   const viewerRelation=self?'self':String(follow.data()?.status||'none');
@@ -40,7 +40,7 @@ async function readRoute(request:NextRequest,{params}:{params:Promise<{username:
    followers:fallbackFollowers?fallbackFollowers.docs.filter(x=>x.data().status==='active').length:Number(stored.followers||0),
    following:fallbackFollowing?fallbackFollowing.docs.filter(x=>x.data().status==='active').length:Number(stored.following||0),
    reposts:Number(stored.reposts||0)};
-  const profile={uid:target.id,handle,name,branch,division,bio:allowed?bio:'',avatarMediaId,avatarUrl,
+  const profile={uid:target.id,handle,name,branch:'',division:'',bio:allowed?bio:'',avatarMediaId,avatarUrl,
    ...(allowed?{relationshipStatus:relationshipVisibility==='campus'||self||(relationshipVisibility==='followers'&&viewerRelation==='active')?relationshipStatus:undefined}:{}),
    verified:verification};
   if(!allowed)return NextResponse.json({self:false,profile,verified:verification,viewerRelation,posts:[],tagged:[],reposts:[],highlights:[],private:isPrivateAccount(d),counters},{headers:safeHeaders});

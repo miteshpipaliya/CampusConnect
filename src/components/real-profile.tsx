@@ -3,7 +3,7 @@ import {SafeImg} from '@/components/safe-img';
 import {LoadingSkeleton} from './loading-skeleton';
 import Link from 'next/link';
 import {useCallback,useEffect,useState} from 'react';
-import {Grid3X3,Clapperboard,Repeat2,Plus,Bookmark,AtSign,BadgeCheck,Link2} from 'lucide-react';
+import {Grid3X3,Clapperboard,Repeat2,Plus,Bookmark,AtSign} from 'lucide-react';
 import {ReportDialog} from './report-dialog';
 import {Avatar} from './avatar';
 import {ProfileVideoPreview} from './profile-video-preview';
@@ -31,18 +31,17 @@ export function RealProfile({username}:{username:string}){
  return <section className="cc-real-profile cc-profile-instagram">
   {error&&<p role="alert" className="form-error">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <header className="cc-profile-hero"><div className="cc-profile-avatar cc-profile-avatar-audit"><Avatar user={profile} size={150}/></div>
-   <div className="cc-profile-details"><div className="cc-profile-name"><h1>{profile.handle}</h1>{(profile.verified||data.verified)&&<BadgeCheck size={20} color="#4f9cff" aria-label="Verified BVM account"/>}{self?<Link href="/settings/edit-profile" className="cc-profile-action">Edit profile</Link>:<Link href={'/home?section=chat&with='+encodeURIComponent(profile.handle)} className="cc-profile-action">Message</Link>}{!self&&<button className="cc-profile-action" type="button" disabled={followBusy} onClick={()=>void toggleFollow()}>{followStatus==='active'?'Following':followStatus==='pending'?'Requested':'Follow'}</button>}
+   <div className="cc-profile-details"><div className="cc-profile-name"><h1>{profile.handle}</h1>{self?<Link href="/settings/edit-profile" className="cc-profile-action">Edit profile</Link>:<Link href={'/home?section=chat&with='+encodeURIComponent(profile.handle)} className="cc-profile-action">Message</Link>}{!self&&<button className="cc-profile-action" type="button" disabled={followBusy} onClick={()=>void toggleFollow()}>{followStatus==='active'?'Following':followStatus==='pending'?'Requested':'Follow'}</button>}
      {!self&&<button className="cc-profile-action" type="button" aria-label="Profile options" onClick={()=>setMenu(v=>!v)}>⋯</button>}
      {menu&&<div className="cc-profile-options"><button disabled={busy} onClick={()=>void block()}>Block account</button><button onClick={()=>{setReport(true);setMenu(false)}}>Report profile</button><button onClick={()=>{void navigator.clipboard.writeText(window.location.href).then(()=>setNotice('Profile link copied'))}}>Copy profile link</button></div>}</div>
 
     <div className="cc-profile-counts"><span><b>{stats.posts}</b> posts</span> · <Link href={'/connections?handle='+encodeURIComponent(profile.handle)+'&tab=followers'}><b>{stats.followers}</b> followers</Link> · <Link href={'/connections?handle='+encodeURIComponent(profile.handle)+'&tab=following'}><b>{stats.following}</b> following</Link></div>
-    <strong>{profile.name}</strong><p>{profile.bio||'No bio added yet.'}</p><p>{profile.branch}{profile.division?' · Division '+profile.division:''}</p>
+    <strong>{profile.name}</strong><p>{profile.bio||'No bio added yet.'}</p>
     {profile.relationshipStatus&&<p>Relationship: {profile.relationshipStatus}</p>}
    </div>
   </header>
   {data.private&&<p role="status" className="cc-profile-private-notice">This account is private. Follow to request access to posts and stories.</p>}
 
-  {self&&<Link href="/leaderboard?tab=referral" className="cc-profile-referral-link"><Link2 size={17}/> Referral link</Link>}
   <ProfileHighlights handle={profile.handle} self={self}/>
   <div className="cc-profile-tabs" role="tablist" aria-label="Profile content">
    {([{key:'posts',label:'Posts',Icon:Grid3X3},{key:'reels',label:'Reels',Icon:Clapperboard},{key:'reposts',label:'Reposts',Icon:Repeat2},...(self?[{key:'saved' as const,label:'Saved',Icon:Bookmark}]:[]),{key:'tagged',label:'Tagged',Icon:AtSign}] as const).map(({key,label,Icon})=><button type="button" role="tab" aria-selected={tab===key} className={tab===key?'active':''} key={key} onClick={()=>setTab(key)}><Icon size={18}/>{label}</button>)}
