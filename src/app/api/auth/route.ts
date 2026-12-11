@@ -1,3 +1,4 @@
+import {resolveAccountModerationState} from '@/lib/core/account-moderation';
 import {PUSH_COOKIE,revokePush} from '@/lib/server/push-delivery';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes, randomInt, createHmac, timingSafeEqual } from 'node:crypto';
@@ -31,7 +32,7 @@ async function signIn(uid:string,response:NextResponse){
 }
 export async function GET(request:NextRequest){
  const user=await session(request);if(!user)return errorResponse(401,'Sign in required');
- try{const doc=await db().collection('users').doc(user.uid).get();return NextResponse.json({user:{uid:user.uid,email:user.email,profile:ownProfileView(doc.data())}},{headers:safeHeaders})}
+ try{const doc=await db().collection('users').doc(user.uid).get();return NextResponse.json({user:{uid:user.uid,email:user.email,admin:user.admin,profile:ownProfileView(doc.data())}},{headers:safeHeaders})}
  catch{return errorResponse(503,'Account service unavailable')}
 }
 export async function POST(request:NextRequest){
@@ -58,7 +59,7 @@ export async function POST(request:NextRequest){
    if(!response.ok||!result.idToken)return errorResponse(401,'Invalid email or password');
    const decoded=await auth().verifyIdToken(result.idToken);
    const profile=await db().collection('users').doc(decoded.uid).get();
-   if(!decoded.email_verified||!profile.exists||profile.data()?.deletedAt||profile.data()?.suspendedAt)return errorResponse(403,'Account unavailable or email not verified');
+   if(!decoded.email_verified||!profile.exists||!['active','temporarily_suspended'].includes(resolveAccountModerationState(profile.data()!,Date.now()).status))return errorResponse(403,'Account unavailable or email not verified');
    const cookie=await auth().createSessionCookie(result.idToken,{expiresIn:5*24*60*60*1000});
    const reply=NextResponse.json({ok:true},{headers:safeHeaders});setSession(reply,cookie);return reply;
   }catch{return errorResponse(503,'Sign-in unavailable')}
@@ -130,7 +131,7 @@ export async function POST(request:NextRequest){
    if(claimed!=='claimed')return errorResponse(403,'Verification expired. Request a new code');
    let user=await auth().getUserByEmail(email).catch(e=>{if((e as {code?:string}).code==='auth/user-not-found')return null;throw e});
    const existingProfile=user?await db().collection('users').doc(user.uid).get():null;
-   if(user?.disabled||existingProfile?.data()?.deletedAt||existingProfile?.data()?.suspendedAt)return errorResponse(403,'Account unavailable');
+   if(user?.disabled||(existingProfile?.exists&&!['active','temporarily_suspended'].includes(resolveAccountModerationState(existingProfile.data()!,Date.now()).status)))return errorResponse(403,'Account unavailable');
    if(!existingProfile?.exists){
     // Explicitly activate public registration only on an isolated or approved deployment.
     if(process.env.OPEN_REGISTRATION_ENABLED!=='true')return errorResponse(403,'New account registration is not enabled on this deployment');
