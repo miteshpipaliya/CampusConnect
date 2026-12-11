@@ -8,7 +8,7 @@ async function signedIn(page:Page){
   return route.fulfill({status:path==='/api/chat/token'?403:200,json:data});
  });
 }
-test('public authentication page is responsive and has no install CTA',async({page})=>{await page.goto('/');for(const [width,height] of [[1440,900],[390,844],[768,1024],[1920,1080]] as const){await page.setViewportSize({width,height});await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.getByRole('button',{name:'Install CampusConnect',exact:true})).toHaveCount(0);await expect(page.locator('audio')).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()}});
+test('public authentication page is responsive and has no install CTA',async({page})=>{await page.goto('/login');for(const [width,height] of [[1440,900],[390,844],[768,1024],[1920,1080]] as const){await page.setViewportSize({width,height});await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.getByRole('button',{name:'Install CampusConnect',exact:true})).toHaveCount(0);await expect(page.locator('audio')).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy()}});
 test('signed-in Settings native installation prompt is called only on click',async({page})=>{
  await signedIn(page);
  await page.addInitScript(()=>{Object.defineProperty(window,'ccPromptCalls',{value:0,writable:true});});
@@ -40,7 +40,7 @@ test('accepted native installation hides prompt only after appinstalled',async({
 test('new deployment offers Later without forcing reload',async({page})=>{
  await page.route('**/api/version',route=>route.fulfill({json:{version:'different-deployed-version-for-test'}}));
  await page.goto('/');await expect(page.getByRole('button',{name:'Update now',exact:true})).toBeVisible({timeout:15000});
- await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByLabel('Email address')).toBeVisible();
+ await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{level:1,name:/Your Social Life/})).toBeVisible();
 });
 
 test('signed-in home displays install shortcut at desktop and mobile sizes',async({page})=>{
@@ -104,7 +104,7 @@ test('confirmed page update refreshes only the requesting window even if the wor
  await notice.getByRole('button',{name:'Refresh & update'}).click();
  await refreshed;
  await page.waitForLoadState('load');
- await expect(page.getByLabel('Email address')).toBeVisible();
+ await expect(page.getByRole('heading',{level:1,name:/Your Social Life/})).toBeVisible();
  expect(await page.evaluate(()=>sessionStorage.getItem('cc-test-skip-count'))).toBe('1');
  // A still-waiting worker must not bring back the prompt on the current page.
  await expect(notice).toHaveCount(0);

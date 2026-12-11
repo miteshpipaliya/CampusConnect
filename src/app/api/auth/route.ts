@@ -123,8 +123,11 @@ export async function POST(request:NextRequest){
   if(!proof||!allowedEmail(email))return errorResponse(403,'Verify your email first');
   try{
    const ref=challengeRef(email);
-   const claimed=await db().runTransaction(async tx=>{const data=(await tx.get(ref)).data();if(!data||!data.verified||data.used||data.proofExpires<Date.now()||data.proofHash!==digest(proof))return false;tx.update(ref,{used:true,proofHash:FieldValue.delete()});return true});
-   if(!claimed)return errorResponse(403,'Verification expired. Request a new code');
+   const claimed=await db().runTransaction(async tx=>{const data=(await tx.get(ref)).data();if(!data||!data.verified||data.used||data.proofExpires<Date.now()||data.proofHash!==digest(proof))return 'expired' as const;
+    if(parsed.data.profile&&(await tx.get(db().collection('handles').doc(parsed.data.profile.handle))).exists)return 'taken' as const;
+    tx.update(ref,{used:true,proofHash:FieldValue.delete()});return 'claimed' as const});
+   if(claimed==='taken')return errorResponse(409,'Username already taken. Choose another');
+   if(claimed!=='claimed')return errorResponse(403,'Verification expired. Request a new code');
    let user=await auth().getUserByEmail(email).catch(e=>{if((e as {code?:string}).code==='auth/user-not-found')return null;throw e});
    const existingProfile=user?await db().collection('users').doc(user.uid).get():null;
    if(user?.disabled||existingProfile?.data()?.deletedAt||existingProfile?.data()?.suspendedAt)return errorResponse(403,'Account unavailable');
@@ -143,7 +146,7 @@ export async function POST(request:NextRequest){
       tx.create(handle,{uid:user!.uid});
       tx.create(profile,{uid:user!.uid,email,handle:p.handle,name:p.name,degree:'',enrollmentNumber:'',branch:'',division:'',branchKey:'',divisionKey:'',privacy:'campus',bio:'',relationshipStatus:'',relationshipVisibility:'me',emailYear:null,emailBranchCode:null,verifiedInstitutionalEmail:false,acceptTerms:true,acknowledgePrivacy:true,consentAt:FieldValue.serverTimestamp(),createdAt:FieldValue.serverTimestamp()});
      });
-    }catch(e){if(e instanceof Error&&e.message==='HANDLE_TAKEN')return errorResponse(409,'Username already taken. Choose another');if(e instanceof Error&&e.message==='PROFILE_EXISTS')return errorResponse(409,'Account already exists. Sign in');throw e}
+    }catch(e){if(e instanceof Error&&e.message==='HANDLE_TAKEN')return errorResponse(409,'Username was just taken. Restart email verification and choose another');if(e instanceof Error&&e.message==='PROFILE_EXISTS')return errorResponse(409,'Account already exists. Sign in');throw e}
    }else if(user)await auth().updateUser(user.uid,{emailVerified:true,password:parsed.data.password});
    if(!user)throw Error('User creation failed');
    await auth().revokeRefreshTokens(user.uid);

@@ -1,2 +1,2 @@
-import {AuthShell} from '@/components/auth/auth-shell';
-export default function Page(){return <AuthShell mode="login"/>}
+import Landing from '../landing';
+export default function Page(){return <Landing initialMode="login"/>}
