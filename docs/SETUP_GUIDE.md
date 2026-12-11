@@ -1,0 +1,9 @@
+# Clean installation
+
+Requirements: Node.js 24, npm, Git, buyer-owned service projects. Next.js App Router runs in a Node-compatible host. Existing Vercel configuration is retained; confirm commercial hosting terms for a sale demo or business. Cloudflare Workers/OpenNext is not validated by this branch.
+
+Clone the agreed source, checkout the delivered release, run npm ci, copy .env.example to .env.local and populate only buyer-owned values. Never commit the filled file. See INTEGRATIONS_SETUP.md. Deploy firestore.rules and firestore.indexes.json to the buyer's selected project only after checking firebase use / project ID. Keep admin SDK on the server and default-deny Firestore client rules. Run npm run lint, npm run typecheck, npm test, npm run audit, npm run build, npx playwright install chromium, npm run test:e2e. Local development: npm run dev. Local production: npm run start after building.
+
+Set NEXT_PUBLIC_APP_URL and NEXT_PUBLIC_SUPPORT_EMAIL. Edit src/config/brand.ts, the logo at public/cc-mark.svg, BrandMark and PWA icon generator together for a complete visual rebrand; also review remaining app-label strings and email templates. Preserve manifest id and scope for existing installed users unless migration is planned. Set OPEN_REGISTRATION_ENABLED=true only after the database is isolated/approved, legal notices reviewed and OTP sending configured. Leave it false in shared production-data previews.
+
+Test on a clean deployment with fresh email addresses controlled by the operator. Email verification is Resend OTP then Firebase password sign-in; no Google OAuth. The existing private data is not seeded automatically. Existing verified UID/profile records remain compatible; historical institutional fields and rewards are not deleted. Configure separate development, preview and production environments. See MANUAL_QA.md for real-device checks.
