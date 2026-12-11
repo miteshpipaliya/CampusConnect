@@ -35,3 +35,23 @@ test('retired features are absent and public preview does not request real conte
 test('duplicate username allows verified registration to recover (mocked backend)',async({page})=>{const actions=await fixture(page);await page.goto('/register');await page.getByLabel('Email address').fill('example.user@gmail.com');await page.getByRole('button',{name:'Send verification code'}).click();await page.getByLabel('Verification code digit 1',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verify code'}).click();await page.getByLabel('Full name').fill('Demo Person');await page.getByLabel('Username').fill('taken.name');await page.getByRole('checkbox').nth(0).check();await page.getByRole('checkbox').nth(1).check();await page.getByRole('button',{name:'Continue',exact:true}).click();await page.locator('input[name=password]').fill('example-password-123');await page.getByLabel('Confirm password').fill('different-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Passwords do not match');expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp']);await page.getByLabel('Confirm password').fill('example-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Username already taken');await page.getByRole('button',{name:'Back to profile'}).click();await page.getByLabel('Username').fill('demo.person');await page.getByRole('button',{name:'Continue',exact:true}).click();await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page).toHaveURL(/\/home$/);expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp','finishOtp','finishOtp']);expect(actions.at(-1)?.profile?.handle).toBe('demo.person');});
 
 test('homepage authentication panels switch, close and support history',async({page})=>{await page.goto('/');const heading=page.getByRole('heading',{name:/Your Social Life/});await expect(heading).toBeVisible();await page.getByRole('link',{name:'Create account',exact:true}).first().click();await expect(page).toHaveURL(/auth=register/);await expect(heading).toBeVisible();await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.getByText('Illustrative product preview',{exact:true})).toHaveCount(0);await page.locator('.sale-switch').getByRole('link',{name:'Sign in'}).click();await expect(page).toHaveURL(/auth=login/);await expect(page.locator('input[name=password]')).toBeVisible();await page.getByRole('link',{name:'Forgot password?'}).click();await expect(page).toHaveURL(/auth=reset/);await page.goBack();await expect(page.locator('input[name=password]')).toBeVisible();await page.getByRole('button',{name:'Close authentication'}).click();await expect(page.getByText('Illustrative product preview',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Terms of Service',exact:true})).toHaveAttribute('href','/terms');await expect(page.getByRole('link',{name:'Privacy Policy',exact:true})).toHaveAttribute('href','/privacy');});
+
+test('floating feature cards adapt to viewport and authentication state',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/');
+ const cards=page.locator('[data-feature][data-position]');
+ await expect(cards).toHaveCount(7);
+ for(const width of [1920,1440,1280,1101,1024,768,700,390,320]){
+  await page.setViewportSize({width,height:900});
+  for(let i=0;i<7;i++)await expect(cards.nth(i)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  expect(await cards.evaluateAll(els=>els.every(el=>getComputedStyle(el).animationName==='none'))).toBeTruthy();
+ }
+ await page.setViewportSize({width:1440,height:900});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ expect(await cards.evaluateAll(els=>els.map(el=>getComputedStyle(el).animationDuration))).toEqual(['5.8s','6.5s','5.2s','7s','6.2s','7.5s','5.6s']);
+ await page.getByRole('link',{name:'Create account',exact:true}).first().click();
+ await expect(cards).toHaveCount(0);
+ await page.getByRole('button',{name:'Close authentication'}).click();
+ await expect(cards).toHaveCount(7);
+});
