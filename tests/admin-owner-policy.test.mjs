@@ -10,7 +10,7 @@ test('allows the configured, verified, enabled owner with the admin claim',()=>{
 });
 
 test('rejects a missing Firebase email without granting access',()=>{
- const {email,...withoutEmail}=identity;
+ const withoutEmail={uid:identity.uid,emailVerified:identity.emailVerified,disabled:identity.disabled,admin:identity.admin};
  assert.equal(ownerAllowed(withoutEmail,config),false);
 });
 
