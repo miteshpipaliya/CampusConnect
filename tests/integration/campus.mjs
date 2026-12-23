@@ -332,6 +332,65 @@ test('profile changes persist and respect both audiences, private accounts and t
   assert.equal(me.bvmEmail, false);
   assert.equal((await gmail.call('/api/auth')).user.admin, false);
 });
+async function listen(c, view) {
+  const abort = new AbortController();
+  const stream = await nativeFetch(origin + '/api/live?view=' + view, {
+    headers: { cookie: 'cc_session=' + c.cookies.get('cc_session') },
+    signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
+  });
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get('content-type'), /event-stream/);
+  const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
+  let received = '';
+  async function until(message) {
+    while (!received.includes(message)) {
+      const { value, done } = await reader.read();
+      assert.equal(done, false);
+      received += value;
+    }
+  }
+  await until('event: ready');
+  return { until, read: () => received, close: () => abort.abort() };
+}
+
+test('live feeds require authentication and only send topic names to an eligible viewer', async () => {
+  const anonymous = client(run + '@anonymous.test');
+  await anonymous.call('/api/live?view=home', undefined, 401);
+  await gmail.call('/api/live?view=invalid', undefined, 400);
+  const [feed, reels] = await Promise.all([listen(gmail, 'home'), listen(gmail, 'reels')]);
+  try {
+    const now = Date.now();
+    await db.collection('stories').add({
+      authorUid: uid,
+      createdAt: new Date(now),
+      expiresAt: new Date(now + 60000),
+      caption: 'non-follower',
+    });
+    await db.collection('posts').add({
+      authorUid: uid,
+      createdAt: new Date(now),
+      type: 'reel',
+      caption: 'live integration',
+      archived: false,
+    });
+    await Promise.all([feed.until('data: posts'), reels.until('data: posts')]);
+    assert.doesNotMatch(feed.read(), /stories|non-follower/);
+    await gmail.call('/api/follow', { handle: first.handle });
+    await db
+      .collection('stories')
+      .add({ authorUid: uid, createdAt: new Date(), expiresAt: new Date(now + 60000), caption: 'followed' });
+    await feed.until('data: stories');
+    for (const line of feed
+      .read()
+      .split('\n')
+      .filter((l) => l.startsWith('data:')))
+      assert.match(line, /^data: (connected|posts|stories)$/);
+    await gmail.call('/api/follow', { handle: first.handle }, 200, 'DELETE');
+  } finally {
+    feed.close();
+    reels.close();
+  }
+});
 test('BVM and personal accounts can follow, publish and view posts, Reels, stories and community tags', async () => {
   const ids = {};
   assert.equal((await gmail.call('/api/follow', { handle: first.handle })).status, 'active');
@@ -379,6 +438,7 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
     const signup = async (width, email, path, handle) => {
       const page = await browser.newPage({ viewport: { width, height: 850 }, serviceWorkers: 'block' });
       page.setDefaultTimeout(12000);
+      await page.route('https://**/*', (route) => route.abort());
       await page.goto(origin + path);
       await page.getByLabel('Email address').fill(email);
       await page.getByRole('button', { name: 'Send verification code' }).click();
@@ -415,7 +475,10 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
     await desktop.getByText(/Information Technology · Division B/).waitFor();
     await desktop.getByText(/Relationship: Single/).waitFor();
     await desktop.getByRole('link', { name: 'Edit profile', exact: true }).click();
-    await desktop.getByLabel('Relationship status').selectOption('In Relationship');
+    await desktop.waitForURL(origin + '/settings/edit-profile');
+    await desktop
+      .getByRole('combobox', { name: 'Relationship status', exact: true })
+      .selectOption('In Relationship');
     await desktop.getByRole('button', { name: 'Save profile changes' }).click();
     await desktop.getByText('Your profile settings were saved.').waitFor();
     await desktop.getByRole('link', { name: 'Return to profile' }).click();
@@ -430,11 +493,91 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
       'mobile' + run,
     );
     await mobile.getByText('Email verified', { exact: true }).waitFor();
-    await desktop.reload();
+    await mobile.getByRole('link', { name: 'Edit profile', exact: true }).click();
+    await mobile.waitForURL(origin + '/settings/edit-profile');
+    await mobile.getByRole('combobox', { name: 'Degree', exact: true }).selectOption('BTech');
+    await mobile.getByRole('combobox', { name: 'Branch', exact: true }).selectOption('Computer Engineering');
+    await mobile.getByLabel('Admission year').fill('2025');
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await mobile.getByRole('button', { name: 'Save profile changes' }).click();
+    await mobile.getByText('Your profile settings were saved.').waitFor();
+    await mobile.getByRole('link', { name: 'Return to profile' }).click();
+    await mobile.getByText(/Computer Engineering · Entry year 2025/).waitFor();
+    await mobile.getByText('Email verified', { exact: true }).waitFor();
+    // The desktop receives the referral without a page reload.
     await desktop
       .locator('.cc-referral-history')
       .getByText('@mobile' + run, { exact: true })
       .waitFor();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('live Home and Reels update across accounts and logout clears the other tab', async () => {
+  const { chromium } = await import('@playwright/test');
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    await context.addCookies([
+      { name: 'cc_session', value: gmail.cookies.get('cc_session'), url: origin, httpOnly: true },
+    ]);
+    await context.route('https://**/*', (route) => route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    // Observe the real EventSource in the browser, and wait for both server listeners.
+    await page.addInitScript(() => {
+      window.EventSource = class extends EventSource {
+        constructor(url, opts) {
+          super(url, opts);
+          this.addEventListener('ready', () => {
+            document.body.dataset.connected = url;
+          });
+        }
+      };
+    });
+    await page.goto(origin + '/home');
+    await page.waitForFunction(() => document.body.dataset.connected?.includes('view=home'));
+    const publish = async (purpose) => {
+      const { id } = await first.call('/api/media', {
+        action: 'reserve',
+        purpose,
+        size: 5000,
+        contentType: purpose === 'reel' ? 'video/mp4' : 'image/jpeg',
+        ...(purpose === 'reel' ? { durationSec: 10 } : {}),
+      });
+      await db.doc('media/' + id).update({ status: 'uploaded' });
+      return first.call(
+        purpose === 'story' ? '/api/stories' : '/api/posts',
+        { caption: purpose + run, mediaId: id, ...(purpose === 'reel' ? { type: 'reel' } : {}) },
+        purpose === 'story' ? 201 : 200,
+      );
+    };
+    await publish('post');
+    await page
+      .locator('.cc-feed-caption')
+      .filter({ hasText: 'post' + run })
+      .first()
+      .waitFor();
+    await gmail.call('/api/follow', { handle: first.handle });
+    await publish('story');
+    await page
+      .locator('.cc-live-stories')
+      .getByText('@' + first.handle, { exact: true })
+      .waitFor();
+    await page.goto(origin + '/reels');
+    await page.waitForFunction(() => document.body.dataset.connected?.includes('view=reels'));
+    await publish('reel');
+    await page
+      .locator('[data-reel-card]')
+      .filter({ hasText: 'reel' + run })
+      .first()
+      .waitFor();
+    const other = await context.newPage();
+    await other.goto(origin + '/settings/log-out');
+    await other.getByRole('button', { name: 'Sign out of this device' }).click();
+    await page.waitForURL(origin + '/', { timeout: 6000 });
+    assert.equal(await page.locator('.cc-app').count(), 0);
   } finally {
     await browser.close();
   }

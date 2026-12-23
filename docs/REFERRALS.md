@@ -40,3 +40,17 @@ firebase emulators:exec --project demo-campusconnect --config tests/integration/
 ```
 
 The test uses loopback ports 9199, 8188 and 3187. It sends requests to the built Next application and both emulators. Resend messages stay in memory. Media reservation and URL signing use fixture keys with simulated upload completion. Real inbox receipt, R2 transfers, real Stream sessions, production indexes and device-specific behavior still need provider checks.
+
+## Motivate entrance and student details
+
+The two-screen entrance uses the historical illustrations, responsive text, and the locally licensed Mr Dafoe typeface. Open `/`, select Enter Campus, and choose Sign up with BVM or personal email or Log in. A signed-in account can continue to the feed. Direct registration, referral and recovery links still work.
+
+During registration, expand Branch and relationship status. The original B.Tech and M.Tech programmes are available. A recognized student address constrains the department and admission year. Personal accounts may leave these details blank or enter a programme manually. Updates in Edit profile do not grant student verification or owner access. The existing enrollment number is private. New BVM registrations derive it from the verified mailbox.
+
+The optional `users.admissionYear` and `users.academicVisibility` fields supplement the existing degree, branch, division, search keys, relationship status and relationship visibility. No migration is required. New accounts default to Only me for both audiences. Campus and Followers are separate opt-ins for each set of fields. Private profiles still require an accepted follow. Check your own profile, then compare a second account before and after following.
+
+## Live updates
+
+The authenticated `/api/live` event stream sends only refresh topics. On Home it watches the newest post and Story, on Reels it checks for new Reels, and on your profile or leaderboard it watches your own profile or referral statistics. The normal access-controlled API supplies the data. The stream closes on backgrounding or navigation and reconnects after 50 seconds to recheck authentication. Running streams consume function time and Firestore reads. Monitor usage before broad rollout. Existing Stream Chat and notification behavior stay separate.
+
+To test, open two isolated browser sessions. Follow the author, keep Home open and have the author post a Story. Check the tray without reloading. Try a Reel with the viewer at the top of Reels, then while scrolled down. Check that an active referral page updates after a successful invitation. In another tab of the same browser, sign out and verify that protected content disappears.
