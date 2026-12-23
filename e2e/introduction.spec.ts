@@ -112,3 +112,15 @@ test('a direct visit waits for a tap, and a returning account can continue', asy
   await expect(page.getByRole('link', { name: 'Continue to campus' })).toHaveAttribute('href', '/home');
   await expect(page.locator('audio')).toHaveJSProperty('paused', true);
 });
+
+test('missing welcome audio shows a safe fallback and never blocks account access', async ({ page }) => {
+  await page.route('**/api/introduction', (route) => route.fulfill({ json: { completed: false } }));
+  await page.route('**/api/auth', (route) => route.fulfill({ status: 401, json: { error: 'Sign in required' } }));
+  await page.route('**/audio/introduction.mp3**', (route) => route.abort('failed'));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'ENTER CAMPUS' }).click();
+  await expect(page.getByRole('alert')).toContainText('Audio could not load', { timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue to account options' }).click();
+  await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign up with BVM email' })).toBeVisible();
+});
