@@ -1,2 +1,5 @@
-import {redirect} from 'next/navigation';
-export default function EnterPage(){redirect('/login')}
+import { CampusAccountChoice } from '@/components/campus/campus-account-choice';
+
+export default function EnterPage() {
+  return <CampusAccountChoice />;
+}

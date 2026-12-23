@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { AuthForm } from '@/components/auth/auth-form';
-import { X, AudioLines } from 'lucide-react';
+import { X, AudioLines, Users } from 'lucide-react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -41,7 +41,11 @@ const floats = [
   { Icon: Bell, label: 'Notifications' },
   { Icon: UserPlus, label: 'Follow' },
 ];
-export default function Landing({ initialMode = null }: { initialMode: 'login' | 'register' | 'reset' | null }) {
+export default function Landing({
+  initialMode = null,
+}: {
+  initialMode: 'login' | 'register' | 'reset' | null;
+}) {
   const [mode, setMode] = useState(initialMode);
   const panel = useRef<HTMLDivElement>(null);
   const readMode = () => {
@@ -71,7 +75,9 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
     history.pushState(null, '', url);
     setMode(next);
     if (!next)
-      requestAnimationFrame(() => document.getElementById('campus-entry-title')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() =>
+        document.getElementById('campus-entry-title')?.focus({ preventScroll: true }),
+      );
   }
   function open(next: NonNullable<typeof mode>, event: React.MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -91,27 +97,11 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
           <Link href="/">
             <CampusBrand />
           </Link>
-          <nav aria-label="Main navigation">
-            {mode ? (
-              <Link
-                href="/"
-                onClick={(e) => {
-                  e.preventDefault();
-                  change(null);
-                }}
-              >
-                Back to campus
-              </Link>
-            ) : (
-              <>
-                <Link href="/features">Features</Link>
-                <Link href="/about">About</Link>
-                <Link className={campus.signIn} href="/?auth=login" onClick={(e) => open('login', e)}>
-                  Sign in
-                </Link>
-              </>
-            )}
-          </nav>
+          {mode ? (
+            <Link href="/enter">Back to campus</Link>
+          ) : (
+            <small className={campus.location}>BVM · ANAND</small>
+          )}
         </header>
         {mode ? (
           <div className={campus.authBody}>
@@ -143,14 +133,16 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
               </h1>
               <p className={campus.script}>Your Campus. Your Community.</p>
             </div>
-            <div className={campus.enter}>
-              <div className={campus.buttons}>
-                {register}
-                <a href="#challenge">
-                  <AudioLines size={18} /> Hear BugBoy
-                </a>
-              </div>
-              <p>A community built for BVM students. Join with a BVM or personal email.</p>
+            <Link className={campus.enter} href="/enter">
+              Enter Campus <ArrowRight aria-hidden="true" />
+            </Link>
+            <div className={campus.entryFoot}>
+              <span>
+                <Users aria-hidden="true" /> A community built for BVM students
+              </span>
+              <span aria-label="Step 1 of 2">
+                01 / 02 <i aria-hidden="true" />
+              </span>
             </div>
           </>
         )}
@@ -158,6 +150,17 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
       <div className={styles.page} style={mode ? { minHeight: 0 } : undefined}>
         {!mode && (
           <>
+            <nav className={campus.shortcuts} aria-label="Main navigation">
+              <a href="#challenge">
+                <AudioLines size={18} /> Hear BugBoy
+              </a>
+              <Link href="/features">Features</Link>
+              <Link href="/about">About</Link>
+              <Link href="/?auth=login" onClick={(e) => open('login', e)}>
+                Sign in
+              </Link>
+              {register}
+            </nav>
             <section id="challenge" className={campus.challenge} aria-labelledby="challenge-title">
               <div>
                 <span className={styles.eyebrow}>BUGBOY · 30-DAY CHALLENGE</span>
@@ -173,8 +176,8 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
                   <li>Each new friend counts once after they verify their email and finish registration.</li>
                 </ol>
                 <p>
-                  Both email types earn lifetime referrals. For the original five prizes, both students need a BVM
-                  student email. Check the leaderboard for active dates and final results.
+                  Both email types earn lifetime referrals. For the original five prizes, both students need a
+                  BVM student email. Check the leaderboard for active dates and final results.
                 </p>
                 <Link href="/?auth=login" onClick={(e) => open('login', e)}>
                   Sign in to get your link →
@@ -189,8 +192,8 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
                   From your first lab to your last fest.
                 </h2>
                 <p className={styles.description}>
-                  CampusConnect brings BVM students together across departments and years. Find your classmates,
-                  join campus communities, share posts, watch Reels and catch up on Stories.
+                  CampusConnect brings BVM students together across departments and years. Find your
+                  classmates, join campus communities, share posts, watch Reels and catch up on Stories.
                 </p>
                 <div className={campus.buttons} style={{ justifyContent: 'flex-start', marginTop: 22 }}>
                   {register}
@@ -237,7 +240,11 @@ export default function Landing({ initialMode = null }: { initialMode: 'login' |
                       <small>Illustrative post</small>
                       <p>Robotics workshop after class! #BVM</p>
                       <div className={styles.art}>
-                        <svg viewBox="0 0 320 140" role="img" aria-label="Illustration of mountains at sunset">
+                        <svg
+                          viewBox="0 0 320 140"
+                          role="img"
+                          aria-label="Illustration of mountains at sunset"
+                        >
                           <rect width="320" height="140" fill="#29233f" />
                           <circle cx="236" cy="36" r="21" fill="#d7a8b7" />
                           <path d="M0 115L85 24L174 115L236 60L320 112V140H0Z" fill="#595071" />

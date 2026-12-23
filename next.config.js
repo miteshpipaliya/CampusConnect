@@ -12,7 +12,7 @@ const nextConfig = {
   outputFileTracingRoot: __dirname,
   poweredByHeader: false,
   experimental: { optimizePackageImports: ['lucide-react'] },
-  images: { remotePatterns: [] },
+  images: { remotePatterns: [], qualities: [75, 85] },
   async headers() { return [{ source: '/(.*)', headers: securityHeaders }]; },
 };
 module.exports = nextConfig;
