@@ -10,6 +10,7 @@ test('profile stays compact and Reel previews decode an actual interior frame',a
  await expect.poll(async()=>Math.round((await sidebar.boundingBox())?.width??0)).toBe(72);
  await expect(page.locator('.cc-suggestions')).toHaveCount(0);
  const tile=page.locator('.cc-profile-reel-grid .cc-profile-tile'),badge=tile.locator('.cc-profile-reel-views');await tile.scrollIntoViewIfNeeded();
+ await expect(tile.locator('a')).toHaveAttribute('href','/reels?start=mock-reel');
  await expect(badge).toBeVisible();const t=await tile.boundingBox(),b=await badge.boundingBox();expect(t&&b&&b.width<t.width/2&&b.height<t.height/2).toBeTruthy();
  const video=tile.locator('video');await expect(video).toBeVisible();
  await expect.poll(()=>video.evaluate((v:HTMLVideoElement)=>v.readyState>=2&&!v.seeking&&v.currentTime>0&&v.currentTime<v.duration&&v.paused&&v.muted)).toBeTruthy();

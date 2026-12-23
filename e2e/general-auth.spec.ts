@@ -28,13 +28,13 @@ test('existing user login rejects wrong password and then opens home (mocked bac
 test('existing account password reset uses verified OTP (mocked backend)',async({page})=>{
  const actions=await fixture(page,true);await page.goto('/forgot-password');await page.getByLabel('Email address').fill('person@example.com');await page.getByRole('button',{name:'Send verification code'}).click();await page.getByLabel('Verification code digit 1',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verify code'}).click();await page.locator('input[name=password]').fill('example-password-123');await page.getByLabel('Confirm password').fill('example-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page).toHaveURL(/\/home$/);expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp','finishOtp']);expect(actions.at(-1)?.profile).toBeUndefined();
 });
-test('retired features are absent and public preview does not request real content',async({page,request},testInfo)=>{
- const forbidden:string[]=[];page.on('request',req=>{const p=new URL(req.url()).pathname;if(/^\/api\/(posts|stories|reels|referrals|leaderboard|introduction|rules-onboarding)(\/|$)/.test(p))forbidden.push(p)});await page.goto('/');for(const [width,height] of [[1440,900],[768,1024],[390,844]] as const){await page.setViewportSize({width,height});await expect(page.getByRole('heading',{level:1,name:/Your Social Life/})).toBeVisible();await expect(page.getByText('Illustrative product preview',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Create account'}).first()).toHaveAttribute('href','/?auth=register');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.screenshot({path:testInfo.outputPath('landing-'+width+'.png'),fullPage:true})}expect(forbidden).toEqual([]);for(const path of ['/leaderboard','/api/referrals','/api/leaderboard','/api/introduction','/api/rules-onboarding','/audio/introduction.mp3'])expect((await request.get(path)).status(),path).toBe(404);
+test('BVM entrance keeps social feeds private and does not require listening',async({page,request},testInfo)=>{
+ const forbidden:string[]=[];page.on('request',req=>{const p=new URL(req.url()).pathname;if(/^\/api\/(posts|stories|reels|referrals|leaderboard|introduction|rules-onboarding)(\/|$)/.test(p))forbidden.push(p)});await page.goto('/');for(const [width,height] of [[1440,900],[768,1024],[390,844]] as const){await page.setViewportSize({width,height});await expect(page.getByRole('heading',{level:1,name:/^BVM$/})).toBeVisible();await expect(page.getByText('Illustrative product preview',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Create account'}).first()).toHaveAttribute('href','/?auth=register');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.screenshot({path:testInfo.outputPath('landing-'+width+'.png'),fullPage:true})}expect(forbidden).toEqual([]);for(const path of ['/api/introduction','/api/rules-onboarding'])expect((await request.get(path)).status(),path).toBe(404);
 });
 
 test('duplicate username allows verified registration to recover (mocked backend)',async({page})=>{const actions=await fixture(page);await page.goto('/register');await page.getByLabel('Email address').fill('example.user@gmail.com');await page.getByRole('button',{name:'Send verification code'}).click();await page.getByLabel('Verification code digit 1',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verify code'}).click();await page.getByLabel('Full name').fill('Demo Person');await page.getByLabel('Username').fill('taken.name');await page.getByRole('checkbox').nth(0).check();await page.getByRole('checkbox').nth(1).check();await page.getByRole('button',{name:'Continue',exact:true}).click();await page.locator('input[name=password]').fill('example-password-123');await page.getByLabel('Confirm password').fill('different-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Passwords do not match');expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp']);await page.getByLabel('Confirm password').fill('example-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Username already taken');await page.getByRole('button',{name:'Back to profile'}).click();await page.getByLabel('Username').fill('demo.person');await page.getByRole('button',{name:'Continue',exact:true}).click();await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page).toHaveURL(/\/home$/);expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp','finishOtp','finishOtp']);expect(actions.at(-1)?.profile?.handle).toBe('demo.person');});
 
-test('homepage authentication panels switch, close and support history',async({page})=>{await page.goto('/');const heading=page.getByRole('heading',{name:/Your Social Life/});await expect(heading).toBeVisible();await page.getByRole('link',{name:'Create account',exact:true}).first().click();await expect(page).toHaveURL(/auth=register/);await expect(heading).toBeVisible();await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.getByText('Illustrative product preview',{exact:true})).toHaveCount(0);await page.locator('.sale-switch').getByRole('link',{name:'Sign in'}).click();await expect(page).toHaveURL(/auth=login/);await expect(page.locator('input[name=password]')).toBeVisible();await page.getByRole('link',{name:'Forgot password?'}).click();await expect(page).toHaveURL(/auth=reset/);await page.goBack();await expect(page.locator('input[name=password]')).toBeVisible();await page.getByRole('button',{name:'Close authentication'}).click();await expect(page.getByText('Illustrative product preview',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Terms of Service',exact:true})).toHaveAttribute('href','/terms');await expect(page.getByRole('link',{name:'Privacy Policy',exact:true})).toHaveAttribute('href','/privacy');});
+test('homepage authentication panels switch, close and support history',async({page})=>{await page.goto('/');const heading=page.getByRole('heading',{name:/^BVM$/});await expect(heading).toBeVisible();await page.getByRole('link',{name:'Create account',exact:true}).first().click();await expect(page).toHaveURL(/auth=register/);await expect(heading).toHaveCount(0);await expect(page.getByLabel('Email address')).toBeVisible();await expect(page.getByText('Illustrative product preview',{exact:true})).toHaveCount(0);await page.locator('.sale-switch').getByRole('link',{name:'Sign in'}).click();await expect(page).toHaveURL(/auth=login/);await expect(page.locator('input[name=password]')).toBeVisible();await page.getByRole('link',{name:'Forgot password?'}).click();await expect(page).toHaveURL(/auth=reset/);await page.goBack();await expect(page.locator('input[name=password]')).toBeVisible();await page.getByRole('button',{name:'Close authentication'}).click();await expect(page.getByText('Illustrative product preview',{exact:true})).toBeVisible();await expect(page.getByRole('link',{name:'Terms of Service',exact:true})).toHaveAttribute('href','/terms');await expect(page.getByRole('link',{name:'Privacy Policy',exact:true})).toHaveAttribute('href','/privacy');});
 
 test('floating feature cards adapt to viewport and authentication state',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
@@ -72,4 +72,74 @@ test('public feature navigation is compact and links to all core feature details
  await page.getByRole('link',{name:'Get started',exact:true}).click();
  await expect(page).toHaveURL(/auth=register/);
  await expect(page.getByLabel('Email address')).toBeVisible();
+});
+
+test('phone registration with a BVM mailbox uses the shared OTP and consent form',async({page},testInfo)=>{
+ await page.setViewportSize({width:360,height:800});
+ const calls=await fixture(page);
+ await page.goto('/register');
+ await page.screenshot({path:testInfo.outputPath('phone-register.png')});
+ const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ await fits();
+ await page.getByLabel('Email address').fill('26ee123@bvmengineering.ac.in');
+ await page.getByRole('button',{name:'Send verification code'}).click();
+ await expect(page.getByRole('button',{name:/Resend in/})).toBeDisabled();
+ await fits();
+ await page.getByLabel('Verification code digit 1',{exact:true}).fill('123456');
+ await page.getByRole('button',{name:'Verify code'}).click();
+ await expect(page.getByText('BVM student email verified.',{exact:true})).toBeVisible();
+ await page.getByLabel('Full name').fill('Student Tester');
+ await page.getByLabel('Username').fill('student.tester');
+ await page.getByRole('checkbox').nth(0).check();await page.getByRole('checkbox').nth(1).check();
+ await fits();
+ await page.getByRole('button',{name:'Continue',exact:true}).click();
+ await page.locator('input[name=password]').fill('example-password-123');
+ await page.getByLabel('Confirm password').fill('example-password-123');
+ await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();
+ await expect(page.getByRole('heading',{name:'Account created'})).toBeVisible();
+ await expect(page).toHaveURL(/\/home$/);
+ expect(calls.map(c=>c.action)).toEqual(['requestOtp','verifyOtp','finishOtp']);
+});
+test('BugBoy recordings start paused and can be played, paused and changed',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('link',{name:'Hear BugBoy'}).click();
+ const audio=page.locator('audio');
+ await expect(audio).toHaveAttribute('controls','');
+ await expect(audio).toHaveJSProperty('paused',true);
+ await expect(audio).toHaveAttribute('src','/audio/rules/reffer-clng.mp3');
+ await audio.evaluate((a:HTMLAudioElement)=>a.play());
+ await expect.poll(()=>audio.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeGreaterThan(0);
+ await audio.evaluate((a:HTMLAudioElement)=>a.pause());
+ await expect(audio).toHaveJSProperty('paused',true);
+ await page.getByLabel('BugBoy recording').selectOption('introduction');
+ await expect(audio).toHaveJSProperty('paused',true);
+ await expect(audio).toHaveAttribute('src','/audio/introduction.mp3');
+ await page.getByText('Read transcript').click();
+ await expect(page.getByText(/Welcome to CampusConnect! I'm BugBoy/).last()).toBeVisible();
+});
+test('missing BugBoy recording leaves account creation accessible',async({page})=>{
+ await page.route('**/audio/rules/reffer-clng.mp3',route=>route.abort());
+ await page.goto('/');
+ await page.locator('audio').evaluate((a:HTMLAudioElement)=>a.play().catch(()=>{}));
+ await expect(page.getByText(/Recording unavailable/)).toBeVisible();
+ await page.getByRole('link',{name:'Create account'}).first().click();
+ await expect(page.getByLabel('Email address')).toBeVisible();
+});
+test('community opens a tagged composer and stories can be paused and resumed',async({page})=>{
+ await fixture(page,true);
+ await page.route('**/api/stories/tray',route=>route.fulfill({json:{groups:[{handle:'campus.friend',name:'Campus friend',isMine:false,avatarUrl:null,stories:[{id:'campusstory001',mediaUrl:'/campus/day.webp',caption:'From the quad',contentType:'image/webp',createdAt:Date.now(),expiresAt:Date.now()+86400000,isMine:false}]}]}}));
+ await page.goto('/login');
+ await page.getByLabel('Email address').fill('demo@example.org');await page.locator('input[name=password]').fill('example-password-123');
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/home$/);
+ await page.locator('a[href="/stories/campus.friend"]').first().click();
+ await page.getByRole('button',{name:'Pause story'}).click();
+ await expect(page.getByRole('img',{name:'From the quad'})).toBeVisible();
+ await page.getByRole('button',{name:'Resume story'}).click();
+ await page.getByRole('link',{name:'Close stories'}).click();
+ await page.route('**/api/explore/tags/bvmtech**',route=>route.fulfill({json:{items:[],nextCursor:null}}));
+ await page.goto('/communities');
+ await page.getByRole('link',{name:/Coding & robotics/}).click();
+ await expect(page.getByText('No accessible campus posts yet.')).toBeVisible();
+ await page.getByRole('link',{name:'Share a Reel'}).click();
+ await expect(page.getByRole('textbox',{name:'Caption',exact:true})).toHaveValue('#bvmtech ');
 });

@@ -8,7 +8,7 @@ import {ReportDialog} from './report-dialog';
 import {Avatar} from './avatar';
 import {ProfileVideoPreview} from './profile-video-preview';
 import {ProfileHighlights} from './profile-highlights';
-type Profile={uid?:string;handle:string;name:string;branch:string;division:string;bio?:string;relationshipStatus?:string;avatarMediaId?:string|null;avatarUrl?:string|null;verified?:boolean};
+type Profile={bvmEmail?:boolean;admissionYear?:number|null;uid?:string;handle:string;name:string;branch:string;division:string;bio?:string;relationshipStatus?:string;avatarMediaId?:string|null;avatarUrl?:string|null;verified?:boolean};
 type Post={type?:'post'|'reel';views?:number;id:string;caption:string;mediaId:string|null;contentType?:string|null;authorHandle?:string;postId?:string;mediaUrl?:string|null;pinned?:boolean};
 type Highlight={id:string;mediaId:string;caption:string;active:boolean};
 type Data={self:boolean;private?:boolean;profile:Profile;posts:Post[];reposts:Post[];tagged?:Post[];highlights:Highlight[];counters?:{posts:number;followers:number;following:number;reposts?:number};verified?:boolean;viewerRelation?:string};
@@ -36,7 +36,9 @@ export function RealProfile({username}:{username:string}){
      {menu&&<div className="cc-profile-options"><button disabled={busy} onClick={()=>void block()}>Block account</button><button onClick={()=>{setReport(true);setMenu(false)}}>Report profile</button><button onClick={()=>{void navigator.clipboard.writeText(window.location.href).then(()=>setNotice('Profile link copied'))}}>Copy profile link</button></div>}</div>
 
     <div className="cc-profile-counts"><span><b>{stats.posts}</b> posts</span> · <Link href={'/connections?handle='+encodeURIComponent(profile.handle)+'&tab=followers'}><b>{stats.followers}</b> followers</Link> · <Link href={'/connections?handle='+encodeURIComponent(profile.handle)+'&tab=following'}><b>{stats.following}</b> following</Link></div>
-    <strong>{profile.name}</strong><p>{profile.bio||'No bio added yet.'}</p>
+    <strong>{profile.name}</strong>
+    {self&&<><p>{profile.bvmEmail?'BVM student email verified':'Email verified'}{profile.bvmEmail&&profile.branch?' · '+profile.branch:''}{profile.admissionYear?' · Entry year '+profile.admissionYear:''}</p>
+    <Link href="/leaderboard?tab=referral" className="cc-profile-action">Referral link</Link></>}<p>{profile.bio||'No bio added yet.'}</p>
     {profile.relationshipStatus&&<p>Relationship: {profile.relationshipStatus}</p>}
    </div>
   </header>
@@ -46,7 +48,7 @@ export function RealProfile({username}:{username:string}){
   <div className="cc-profile-tabs" role="tablist" aria-label="Profile content">
    {([{key:'posts',label:'Posts',Icon:Grid3X3},{key:'reels',label:'Reels',Icon:Clapperboard},{key:'reposts',label:'Reposts',Icon:Repeat2},...(self?[{key:'saved' as const,label:'Saved',Icon:Bookmark}]:[]),{key:'tagged',label:'Tagged',Icon:AtSign}] as const).map(({key,label,Icon})=><button type="button" role="tab" aria-selected={tab===key} className={tab===key?'active':''} key={key} onClick={()=>setTab(key)}><Icon size={18}/>{label}</button>)}
   </div>
-  {entries.length?<div className={"cc-profile-grid"+(tab==="reels"?" cc-profile-reel-grid":"")}>{entries.map(p=><article key={p.id} className="cc-profile-tile"><Link href={'/posts/'+encodeURIComponent(p.postId||p.id)}>{tab==='reels'&&<span className="cc-profile-reel-views"><Clapperboard size={16}/> {p.views??0}</span>}{p.pinned&&<span aria-label="Pinned post">📌</span>}{(p.mediaUrl||p.mediaId)?(p.contentType?.startsWith('video/')?<ProfileVideoPreview key={p.mediaUrl||p.mediaId} id={p.id} src={p.mediaUrl||'/api/media?id='+encodeURIComponent(p.mediaId||'')}/>:<SafeImg src={p.mediaUrl||'/api/media?id='+encodeURIComponent(p.mediaId||'')} loading="lazy" alt={p.caption||'Campus post'}/>):<div className="cc-profile-text-tile">{p.caption}</div>}</Link><small>{p.caption}</small></article>)}</div>:<div className="cc-profile-empty"><Grid3X3 size={30}/><p>No {tab} yet.</p>{self&&tab==='posts'&&<Link href="/home?compose=1"><Plus size={16}/> Create a post</Link>}</div>}
+  {entries.length?<div className={"cc-profile-grid"+(tab==="reels"?" cc-profile-reel-grid":"")}>{entries.map(p=><article key={p.id} className="cc-profile-tile"><Link href={(tab==='reels'?'/reels?start=':'/posts/')+encodeURIComponent(p.postId||p.id)}>{tab==='reels'&&<span className="cc-profile-reel-views"><Clapperboard size={16}/> {p.views??0}</span>}{p.pinned&&<span aria-label="Pinned post">📌</span>}{(p.mediaUrl||p.mediaId)?(p.contentType?.startsWith('video/')?<ProfileVideoPreview key={p.mediaUrl||p.mediaId} id={p.id} src={p.mediaUrl||'/api/media?id='+encodeURIComponent(p.mediaId||'')}/>:<SafeImg src={p.mediaUrl||'/api/media?id='+encodeURIComponent(p.mediaId||'')} loading="lazy" alt={p.caption||'Campus post'}/>):<div className="cc-profile-text-tile">{p.caption}</div>}</Link><small>{p.caption}</small></article>)}</div>:<div className="cc-profile-empty"><Grid3X3 size={30}/><p>No {tab} yet.</p>{self&&tab==='posts'&&<Link href="/home?compose=1"><Plus size={16}/> Create a post</Link>}</div>}
   {report&&profile.uid&&<ReportDialog targetType="user" targetId={profile.uid} onClose={()=>setReport(false)}/>}
  </section>;
 }

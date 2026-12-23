@@ -40,7 +40,7 @@ test('accepted native installation hides prompt only after appinstalled',async({
 test('new deployment offers Later without forcing reload',async({page})=>{
  await page.route('**/api/version',route=>route.fulfill({json:{version:'different-deployed-version-for-test'}}));
  await page.goto('/');await expect(page.getByRole('button',{name:'Update now',exact:true})).toBeVisible({timeout:15000});
- await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{level:1,name:/Your Social Life/})).toBeVisible();
+ await page.getByRole('button',{name:'Later',exact:true}).click();await expect(page.getByRole('button',{name:'Update now',exact:true})).toHaveCount(0);await expect(page.getByRole('heading',{level:1,name:/^BVM$/})).toBeVisible();
 });
 
 test('signed-in home displays install shortcut at desktop and mobile sizes',async({page})=>{
@@ -104,7 +104,7 @@ test('confirmed page update refreshes only the requesting window even if the wor
  await notice.getByRole('button',{name:'Refresh & update'}).click();
  await refreshed;
  await page.waitForLoadState('load');
- await expect(page.getByRole('heading',{level:1,name:/Your Social Life/})).toBeVisible();
+ await expect(page.getByRole('heading',{level:1,name:/^BVM$/})).toBeVisible();
  expect(await page.evaluate(()=>sessionStorage.getItem('cc-test-skip-count'))).toBe('1');
  // A still-waiting worker must not bring back the prompt on the current page.
  await expect(notice).toHaveCount(0);

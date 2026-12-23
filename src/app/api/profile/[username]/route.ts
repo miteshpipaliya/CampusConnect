@@ -1,3 +1,4 @@
+import {bvmMailbox} from '@/lib/student-email';
 import {readLimit} from '@/lib/server/read-limit';
 import {NextRequest,NextResponse,after} from 'next/server';
 import {db} from '@/lib/server/services';
@@ -22,10 +23,9 @@ async function readRoute(request:NextRequest,{params}:{params:Promise<{username:
   const d=target.data()!,allowed=await canViewAuthor(user.uid,target.id);
   if(!self)after(()=>recordProfileVisit(target.id,user.uid).catch(()=>{}));
   const {handle,name,bio='',relationshipStatus='',relationshipVisibility='me',avatarMediaId=null}=d;
-  const [avatarMap,follow,verification]=await Promise.all([
+  const [avatarMap,follow]=await Promise.all([
    hydrateAvatars([target.id],user.uid),
-   store.collection('follows').doc(user.uid+'_'+target.id).get(),
-   Promise.resolve(false)
+   store.collection('follows').doc(user.uid+'_'+target.id).get()
   ]);
   const avatarUrl=avatarMap[target.id]?.avatarUrl??null;
   const viewerRelation=self?'self':String(follow.data()?.status||'none');
@@ -40,7 +40,10 @@ async function readRoute(request:NextRequest,{params}:{params:Promise<{username:
    followers:fallbackFollowers?fallbackFollowers.docs.filter(x=>x.data().status==='active').length:Number(stored.followers||0),
    following:fallbackFollowing?fallbackFollowing.docs.filter(x=>x.data().status==='active').length:Number(stored.following||0),
    reposts:Number(stored.reposts||0)};
-  const profile={uid:target.id,handle,name,branch:'',division:'',bio:allowed?bio:'',avatarMediaId,avatarUrl,
+  // Email ownership is distinct from a verified person badge. Do not publish mailbox details.
+  const verification=false,mailbox=self?bvmMailbox(user.email):null;
+  const profile={uid:target.id,handle,name,branch:self?(d.branch||mailbox?.branch||''):'',division:self?(d.division||''):'',
+   ...(self?{bvmEmail:Boolean(mailbox),admissionYear:mailbox?.year??null}:{}),bio:allowed?bio:'',avatarMediaId,avatarUrl,
    ...(allowed?{relationshipStatus:relationshipVisibility==='campus'||self||(relationshipVisibility==='followers'&&viewerRelation==='active')?relationshipStatus:undefined}:{}),
    verified:verification};
   if(!allowed)return NextResponse.json({self:false,profile,verified:verification,viewerRelation,posts:[],tagged:[],reposts:[],highlights:[],private:isPrivateAccount(d),counters},{headers:safeHeaders});

@@ -1,0 +1,9 @@
+.topics{padding:28px 16px 100px;margin:auto;max-width:840px;color:#f5f4ff}
+header.topics{padding-bottom:16px;display:block}
+.topics span,.topics>a{color:#bfa7ff;font-size:14px}
+.topics>a{display:inline-block;margin-right:18px;line-height:2.6}
+.topics p{font-size:15px;line-height:1.6;color:#bbb9c9}
+.topics h1{margin:10px 0;font-size:clamp(24px,4vw,36px)}
+.topics nav{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));margin:24px 0}
+.topics nav a{display:grid;gap:12px;padding:20px;border:1px solid #353147;background:#171523;border-radius:16px}
+.topics nav a:hover,.topics nav a:focus-visible{border-color:#bfa7ff}
