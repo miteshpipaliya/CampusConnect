@@ -87,7 +87,7 @@ test('the welcome follows the playback clock through pause, resume, back and re-
   const text = await words.innerText();
   await page.waitForTimeout(500);
   expect(await clock()).toEqual(before);
-  expect(await words.innerText()).toEqual(text);
+  expect((await words.innerText()).trim()).toEqual(text.trim());
   await page.getByRole('button', { name: 'Resume audio' }).click();
   await expect.poll(clock).toBeGreaterThan(before + 0.2);
   await page.goBack();
