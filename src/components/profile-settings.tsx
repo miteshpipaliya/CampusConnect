@@ -40,7 +40,7 @@ export function ProfileSettings(){
  }
  if(error&&!profile)return <section className="cc-live-empty" role="alert">{error}</section>;
  if(!profile)return <section className="cc-live-empty">Loading your settings…</section>;
- return <section className="cc-real-profile" style={{maxWidth:680,margin:'0 auto',padding:'24px'}}><h1>Edit profile</h1><p>Update the information displayed on your campus profile.</p>
+ return <section className="cc-real-profile" style={{maxWidth:680,margin:'0 auto',padding:'clamp(8px,2vw,24px)'}}><h1>Edit profile</h1><p>Update the information displayed on your campus profile.</p>
  {cropFile&&<AvatarCrop file={cropFile} onCancel={()=>setCropFile(null)} onConfirm={async file=>{await uploadAvatar(file);setCropFile(null)}}/>}
  <div style={{display:'flex',flexWrap:'wrap',gap:20,alignItems:'center',padding:'16px 0'}}>
   <Avatar key={photoVersion} user={{name:profile.name,handle:profile.handle,avatarMediaId:profile.avatarMediaId}} size={150}/>

@@ -90,7 +90,7 @@ test('phone registration with a BVM mailbox uses the shared OTP and consent form
  await expect(page.getByText('BVM student email verified.',{exact:true})).toBeVisible();
  await page.getByLabel('Full name').fill('Student Tester');
  await page.getByLabel('Username').fill('student.tester');
- await expect(page.getByLabel('Branch',{exact:true})).toHaveValue('Electronics Engineering');
+ await expect(page.getByRole('combobox',{name:'Branch',exact:true})).toHaveValue('Electronics Engineering');
  await expect(page.getByLabel('Admission year')).toHaveValue('2026');
  await page.getByLabel('Division').fill('A-1');
  await page.getByLabel('Relationship status').selectOption('Single');
