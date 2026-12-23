@@ -14,7 +14,7 @@ export function IntroScene() {
     if (el)
       el.scrollTo({
         top: el.scrollHeight,
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       });
   }, [count]);
   if (phase === 'done') return <CampusAccountChoice />;
