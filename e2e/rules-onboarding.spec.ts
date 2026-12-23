@@ -129,6 +129,8 @@ test('missing audio allows deferral without recording completion', async ({ page
   const { actions } = await fixture(page, 0);
   await page.route('**/audio/rules/rules_Declar.mp3*', (r) => r.abort());
   await page.goto('/home');
+  // The onboarding deliberately waits for an explicit user gesture before requesting audio.
+  await page.getByRole('button', { name: 'Play / resume audio' }).click();
   await expect(page.getByText('Audio could not load. Retry this recording.')).toBeVisible();
   await expect(page.locator('.cc-app')).toHaveAttribute('inert', '');
   await page.getByRole('button', { name: 'Listen later' }).click();
