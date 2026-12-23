@@ -1,4 +1,6 @@
 'use client';
+import dynamic from 'next/dynamic';
+import {RULES_VERSION} from '@/lib/core/rules-onboarding';
 import {notifySessionChange, listenForSessionChange, useLiveUpdates} from '@/lib/client/live-updates';
 
 import Link from 'next/link';
@@ -34,6 +36,7 @@ import {StreamConnectionProvider} from './chat/stream-connection';
 import { useRouter } from 'next/navigation';
 
 type NavItem={label:string;href:string};
+const RulesOnboarding=dynamic(()=>import('./campus/rules-onboarding').then(mod=>mod.RulesOnboarding));
 const links:NavItem[]=[{label:'Home',href:'/home'},{label:'Reels',href:'/reels'},{label:'Messages',href:'/messages'},{label:'Search',href:'/explore'},{label:'Notifications',href:'/notifications'},{label:'Create',href:'/home?compose=1'},{label:'Dashboard',href:'/dashboard'},{label:'Profile',href:'/profile/me'}];
 const mobileLabels=new Set(['Home','Reels','Messages','Search','Profile']);
 function Badge({count,label,mobile=false}:{count:number;label:string;mobile?:boolean}){const value=badgeLabel(count,mobile);return value?<b className="cc-nav-badge" aria-label={label} title={count+' '+label.toLowerCase()}>{value}</b>:null}
@@ -77,6 +80,14 @@ export default function SocialShell({ children }: { children: ReactNode }) {
   const [panel,setPanel]=useState<'notifications'|null>(null);
   const [liveUnread,setLiveUnread]=useState<number|null>(null);
   const [uid,setUid]=useState<string|null>(null);
+  const [rulesStep,setRulesStep]=useState<number|null>(null);
+  const dismissed=useRef<string|null>(null);
+  const closeRules=useCallback(()=>{dismissed.current=uid;setRulesStep(null)},[uid]);
+  const deferRules=useCallback(()=>{
+    try{sessionStorage.setItem(RULES_VERSION+':later:'+uid,'1')}catch{/* Tab storage is optional. */}
+    closeRules();
+  },[uid,closeRules]);
+  const showRules=actualPath==='/home'&&rulesStep!==null;
   const [owner,setOwner]=useState(false);
   const [restriction,setRestriction]=useState<{suspensionEndsAt:number;serverNow:number;publicReason:string}|null>(null);
   const [handle,setHandle]=useState<string|null>(null),[checked,setChecked]=useState(false),[section,setSection]=useState(params.get('section')||'home');
@@ -124,6 +135,10 @@ export default function SocialShell({ children }: { children: ReactNode }) {
       const next=x?.user?.uid,previous=queryClient.getQueryData<string>(['cc-active-uid']);
       if(previous&&previous!==next){queryClient.clear();window.location.replace('/home');return}
       if(!next||!x.user.profile?.handle){router.replace('/');return}
+      const rules=x.user.rulesOnboarding;
+      let later=dismissed.current===next;
+      try{later ||= sessionStorage.getItem(RULES_VERSION+':later:'+next)==='1'}catch{/* Tab storage is optional. */}
+      setRulesStep(!later&&rules?.required&&Number.isInteger(rules.step)?rules.step:null);
       queryClient.setQueryData(['cc-active-uid'],next);setUid(next);setHandle(x.user.profile.handle);setAvatarMediaId(x.user.profile.avatarMediaId||null);setOwner(x.user.admin===true);setRestriction(null);setChecked(true);return;
      }
      const status=await fetch('/api/account/status',{cache:'no-store'});const data=await status.json();if(!live)return;
@@ -146,7 +161,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
   useEffect(()=>{setPanel(null);setMenu(false);setMobileMore(false)},[actualPath,params]);
   if(restriction)return <SuspensionScreen {...restriction} onLogout={()=>void logout()} error={menuError}/>;
   if(!checked||!handle)return <LoadingSkeleton kind="shell"/>;
-  return <ShellSession.Provider value={uid}><StreamConnectionProvider key={uid} enabled={true}><PushConnection/><LiveMessageActivity onUnread={setLiveUnread} onRecent={setRecent}/><div className={'cc-app cc-shell-v2'+(panel?' cc-panel-open':'')+(panel?' cc-force-rail':'')+(!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/settings')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')?' cc-with-suggestions':'')+(pathname.startsWith('/explore')?' cc-explore-mode':'')+(pathname==='/home'?' cc-home-mode':'')+(pathname.startsWith('/reels')?' cc-reels-mode':pathname.startsWith('/profile')?' cc-profile-mode':(section==='chat'||pathname.startsWith('/messages'))?' cc-chat-mode':'')}>
+  return <ShellSession.Provider value={uid}><StreamConnectionProvider key={uid} enabled={true}><PushConnection/><LiveMessageActivity onUnread={setLiveUnread} onRecent={setRecent}/><div inert={showRules} className={'cc-app cc-shell-v2'+(panel?' cc-panel-open':'')+(panel?' cc-force-rail':'')+(!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/settings')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')?' cc-with-suggestions':'')+(pathname.startsWith('/explore')?' cc-explore-mode':'')+(pathname==='/home'?' cc-home-mode':'')+(pathname.startsWith('/reels')?' cc-reels-mode':pathname.startsWith('/profile')?' cc-profile-mode':(section==='chat'||pathname.startsWith('/messages'))?' cc-chat-mode':'')}>
     <aside className="cc-sidebar" aria-label="Site navigation">
       <Brand />
       <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} onPanel={name=>{setMenu(false);setPanel(old=>old===name?null:name)}}/>
@@ -162,5 +177,5 @@ export default function SocialShell({ children }: { children: ReactNode }) {
     <MobileMoreSheet open={mobileMore} onClose={()=>setMobileMore(false)} onLogout={()=>void logout()} error={menuError}/>
     {panel&&<SidePanel label="Notifications" onClose={()=>setPanel(null)}><NotificationsFeed/></SidePanel>}
     {(pathname==='/home'||pathname.startsWith('/explore')||pathname.startsWith('/reels')||pathname.startsWith('/profile'))&&<Link href="/messages" className="cc-messages-pill"><Send size={23}/> Messages <span className="cc-recent-avatars">{recent.map(m=><Avatar key={m.handle} user={{handle:m.handle,avatarUrl:m.avatarUrl,avatarMediaId:m.avatarMediaId}} size={24}/>)}</span><Badge count={counts.unreadMessages} label="Unread conversations"/></Link>}
-  </div></StreamConnectionProvider></ShellSession.Provider>;
+  </div>{showRules&&<RulesOnboarding key={uid} initialStep={rulesStep} onComplete={closeRules} onLater={deferRules}/>}</StreamConnectionProvider></ShellSession.Provider>;
 }

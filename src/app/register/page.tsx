@@ -1,2 +1,2 @@
-import Landing from '../landing';
-export default function Page(){return <Landing initialMode="register"/>}
+import { CampusAuth } from '@/components/auth/auth-form';
+export default function Register(){return <CampusAuth mode="register"/>}

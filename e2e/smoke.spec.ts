@@ -23,20 +23,20 @@ test('public login and registration are directly accessible without entrance aud
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /^BVM$/ })).toBeVisible();
   await expect(page.locator('audio')).toHaveJSProperty('paused', true);
-  await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
-  await expect(page).toHaveURL(/auth=login/);
   for (const path of ['/login', '/register', '/forgot-password']) {
     await page.goto(path);
     await expect(page.getByLabel('Email address')).toBeVisible();
     await expect(page.locator('audio')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/WELCOME TO BVM|Enter Campus/i);
   }
+  await page.route('**/api/introduction',r=>r.fulfill({json:{completed:true}}));
   await page.goto('/enter');
   await page.getByRole('link', { name: 'Log in', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
 test('illustrated BVM entrance leads to both email choices on desktop and mobile', async ({ page }) => {
+  await page.route('**/api/introduction',r=>r.fulfill({json:{completed:true}}));
   for (const [width, height] of [
     [1672, 941],
     [1508, 682],
@@ -46,16 +46,17 @@ test('illustrated BVM entrance leads to both email choices on desktop and mobile
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(page.getByText('BVM · ANAND')).toBeVisible();
-    const enter = page.getByRole('link', { name: 'Enter Campus', exact: true });
+    const enter = page.getByRole('link', { name: 'ENTER CAMPUS', exact: true });
     await expect(enter).toBeInViewport();
     await enter.click();
     await expect(page).toHaveURL(/\/enter$/);
     await expect(page.getByLabel('Step 2 of 2')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Log in', exact: true })).toHaveAttribute('href', '/login');
-    const signup = page.getByRole('link', { name: /Sign up with BVM or personal email/ });
+    const signup = page.getByRole('link', { name: /Sign up with BVM email/ });
     await expect(signup).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await signup.click();
+    await expect(page.getByText(/BVM student email or a personal address/)).toBeVisible();
     await expect(page.getByLabel('Email address')).toBeVisible();
     await page.goBack();
     await page.getByLabel('Back to campus entrance').click();

@@ -1,6 +1,6 @@
 # CampusConnect · BVM registration and BugBoy referrals
 
-The campus art, six recordings, timing data, reward photos and referral implementation come from `889bf0f`. The public homepage and leaderboard offer optional audio. Registration, recovery, login and the social shell never require playback. The introduction describes the historic BVM-only launch. Current registration accepts BVM and personal addresses.
+The entrance, account chooser and synchronized recordings follow `desktopui` at `20e0c61`. The original welcome and button text refer to BVM. The registration form accepts both BVM and personal addresses. Direct links to login, registration and recovery work independently of audio.
 
 ## Identity and configuration
 
@@ -27,7 +27,7 @@ The Firestore client deny-all rules and checked-in indexes are unchanged. Check 
 2. Open `/register` on a phone and enter a BVM student address you control. Send the code, check that immediate resend is disabled, enter the six digits, choose a unique handle, accept the terms and privacy notice, then set and confirm a 12+ character password. Check the success screen and `/home`.
 3. Open `/profile/me`, verify the student email label and department, choose Referral link and copy it. In a separate browser open the invitation, register with a personal inbox and repeat the OTP flow. The personal profile should show only Email verified. The inviter should see one new lifetime credit. Check duplicate submission and self-referral rejection.
 4. Repeat with another eligible BVM mailbox during a test competition. Check that both lifetime and competition counts increase exactly once. Sign out, sign back in and verify password recovery. Check restricted admin APIs from both ordinary accounts and the configured owner.
-5. In More → Communities choose a topic, create a tagged post or Reel and verify its visibility. Follow the creator, publish a Story, check pause and resume, and test comments, saves, notifications and messaging. Test the audio player and transcript on the homepage.
+5. In More → Communities choose a topic, create a tagged post or Reel and verify its visibility. Follow the creator, publish a Story, check pause and resume, and test comments, saves, notifications and messaging. Test the audio player and transcript on the leaderboard.
 
 ## Automated checks
 
@@ -43,9 +43,11 @@ The test uses loopback ports 9199, 8188 and 3187. It sends requests to the built
 
 ## Motivate entrance and student details
 
-The two-screen entrance uses the historical illustrations, responsive text, and the locally licensed Mr Dafoe typeface. Open `/`, select Enter Campus, and choose Sign up with BVM or personal email or Log in. A signed-in account can continue to the feed. Direct registration, referral and recovery links still work.
+Open `/` and select Enter Campus. The original 34.27-second recording starts with that click. Captions and highlighting follow the audio clock. Select Speaking to pause and Resume audio to continue. After the last word, the account chooser appears. If the file fails to load, retry or continue to account options. A signed cookie remembers completion for 30 days where signing is configured. A signed-in account can continue to the feed.
 
-During registration, expand Branch and relationship status. The original B.Tech and M.Tech programmes are available. A recognized student address constrains the department and admission year. Personal accounts may leave these details blank or enter a programme manually. Updates in Edit profile do not grant student verification or owner access. The existing enrollment number is private. New BVM registrations derive it from the verified mailbox.
+On Home, choose Play / resume audio to hear the five community and referral recordings. Choose Listen later to defer them for this tab. Completed steps are saved in `users.rulesOnboarding`. An interruption restarts the current recording on the next visit. The server checks the sequence, attempt and elapsed time. Deferral does not record completion or award referral credit. The historic prize sequence is part of the recording. Check the leaderboard for current competition eligibility.
+
+During registration, enter your name and username, then select Continue to review Branch and Relationship status. The original B.Tech and M.Tech programmes are available. A recognized student address constrains the department and admission year. Personal accounts may leave these details blank or enter a programme manually. Updates in Edit profile do not grant student verification or owner access. The existing enrollment number is private. New BVM registrations derive it from the verified mailbox.
 
 The optional `users.admissionYear` and `users.academicVisibility` fields supplement the existing degree, branch, division, search keys, relationship status and relationship visibility. No migration is required. New accounts default to Only me for both audiences. Campus and Followers are separate opt-ins for each set of fields. Private profiles still require an accepted follow. Check your own profile, then compare a second account before and after following.
 

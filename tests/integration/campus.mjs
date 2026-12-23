@@ -442,13 +442,14 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
       await page.goto(origin + path);
       await page.getByLabel('Email address').fill(email);
       await page.getByRole('button', { name: 'Send verification code' }).click();
-      const digit = page.getByLabel('Verification code digit 1', { exact: true });
+      const digit = page.getByLabel('Verification code', { exact: true });
       await digit.waitFor();
       assert.ok(mail.has(email));
       await digit.fill(mail.get(email));
       await page.getByRole('button', { name: 'Verify code' }).click();
       await page.getByLabel('Full name').fill('Campus Demo');
       await page.getByLabel('Username').fill(handle);
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
       if (width > 1000) {
         await page.getByLabel('Relationship status').selectOption('Single');
         await page.getByLabel('Division').fill('B');
@@ -461,6 +462,9 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
       await page.getByRole('button', { name: 'Save password & enter CampusConnect' }).click();
       await page.waitForURL(origin + '/home');
       await page.locator('.cc-app').waitFor();
+      await page.getByRole('button', { name: 'Play / resume audio' }).waitFor();
+      await page.getByRole('button', { name: 'Listen later' }).click();
+      assert.equal(await page.locator('.cc-app').getAttribute('inert'), null);
       await page.goto(origin + '/profile/me');
       await page.getByRole('link', { name: 'Referral link', exact: true }).waitFor();
       return page;
@@ -537,6 +541,7 @@ test('live Home and Reels update across accounts and logout clears the other tab
       };
     });
     await page.goto(origin + '/home');
+    await page.getByRole('button', { name: 'Listen later' }).click();
     await page.waitForFunction(() => document.body.dataset.connected?.includes('view=home'));
     const publish = async (purpose) => {
       const { id } = await first.call('/api/media', {
@@ -578,6 +583,84 @@ test('live Home and Reels update across accounts and logout clears the other tab
     await other.getByRole('button', { name: 'Sign out of this device' }).click();
     await page.waitForURL(origin + '/', { timeout: 6000 });
     assert.equal(await page.locator('.cc-app').count(), 0);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('community playback saves only ordered account-specific progress', async () => {
+  const route = '/api/rules-onboarding';
+  const guest = client('intro-' + run + '@example.org');
+  await guest.call(route, undefined, 401);
+  const attempt = randomUUID();
+  const start = { action: 'start', step: 0, attempt };
+  await guest.call(route, start, 401);
+  assert.deepEqual(await outlook.call(route, start), { required: true, step: 0 });
+  await outlook.call(route, { ...start, action: 'finish' }, 409);
+  await outlook.call(route, { ...start, step: 1 }, 409);
+  await outlook.call(route, { ...start, step: 5, action: 'complete' }, 409);
+  const { user } = await outlook.call('/api/auth');
+  const ref = db.doc('users/' + user.uid);
+  await ref.update({ 'rulesOnboarding.stepStartedAt': Date.now() - 24000 });
+  await outlook.call(route, { ...start, action: 'finish', attempt: randomUUID() }, 409);
+  const finish = { ...start, action: 'finish' };
+  assert.deepEqual(await outlook.call(route, finish), { required: true, step: 1 });
+  assert.deepEqual(await outlook.call(route, finish), { required: true, step: 1 });
+  assert.equal((await outlook.call('/api/auth')).user.rulesOnboarding.step, 1);
+  assert.equal((await first.call(route)).step, 0);
+});
+
+test('signed welcome persists through password login and clears on logout', { timeout: 70000 }, async () => {
+  const { chromium } = await import('@playwright/test');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    page.setDefaultTimeout(9000);
+    await page.route('https://**/*', (route) => route.abort());
+    await page.goto(origin + '/');
+    const recording = (action) =>
+      page.waitForResponse(
+        (r) =>
+          r.url() === origin + '/api/introduction' &&
+          r.request().method() === 'POST' &&
+          r.request().postDataJSON().action === action,
+        { timeout: 48000 },
+      );
+    const started = recording('start');
+    await page.getByRole('link', { name: 'ENTER CAMPUS' }).click();
+    assert.equal((await started).status(), 200);
+    const early = await page.evaluate(() =>
+      fetch('/api/introduction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'finish' }),
+      }).then((r) => r.status),
+    );
+    assert.equal(early, 409);
+    const finished = await recording('finish');
+    assert.equal(finished.status(), 200);
+    assert.equal((await finished.json()).completed, true);
+    await page.getByRole('link', { name: 'Log in', exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole('link', { name: 'Log in', exact: true }).click();
+    await page.getByLabel('Email address').fill(outlook.email);
+    await page.locator('input[name=password]').fill(password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL(origin + '/home');
+    await page.locator('.cc-rules-dialog audio[src*="rule_one.mp3"]').waitFor({ state: 'attached' });
+    const { user } = await outlook.call('/api/auth');
+    assert.equal((await db.doc('users/' + user.uid).get()).data().introductionCompleted, true);
+    const status = await page.evaluate(() =>
+      fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      }).then((r) => r.status),
+    );
+    assert.equal(status, 200);
+    assert.ok(
+      !(await page.context().cookies()).some((c) => c.name === 'cc_intro_v3' || c.name === 'cc_session'),
+    );
   } finally {
     await browser.close();
   }

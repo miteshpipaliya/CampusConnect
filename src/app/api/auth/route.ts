@@ -1,3 +1,5 @@
+import {RULES_VERSION,rulesStatus} from '@/lib/core/rules-onboarding';
+import {INTRO_COOKIE,persistIntroduction} from '@/lib/server/introduction';
 import {resolveAccountModerationState} from '@/lib/core/account-moderation';
 import {PUSH_COOKIE,revokePush} from '@/lib/server/push-delivery';
 import { NextRequest, NextResponse } from 'next/server';
@@ -41,7 +43,7 @@ async function signIn(uid:string,response:NextResponse){
 }
 export async function GET(request:NextRequest){
  const user=await session(request);if(!user)return errorResponse(401,'Sign in required');
- try{const doc=await db().collection('users').doc(user.uid).get();return NextResponse.json({user:{uid:user.uid,email:user.email,admin:user.admin,profile:ownProfileView(doc.data())}},{headers:safeHeaders})}
+ try{const doc=await db().collection('users').doc(user.uid).get();return NextResponse.json({user:{uid:user.uid,email:user.email,admin:user.admin,profile:ownProfileView(doc.data()),rulesOnboarding:rulesStatus(doc.data())}},{headers:safeHeaders})}
  catch{return errorResponse(503,'Account service unavailable')}
 }
 export async function POST(request:NextRequest){
@@ -56,7 +58,7 @@ export async function POST(request:NextRequest){
    const identity=await auth().verifySessionCookie(cookie).catch(error=>{if(['auth/argument-error','auth/invalid-session-cookie','auth/session-cookie-expired'].includes((error as {code?:string}).code||''))return null;throw error});
    if(identity){if(binding)await revokePush(identity.uid,binding).catch(()=>console.error('Push logout cleanup failed'));await revokeSession(cookie)}
   }catch{return errorResponse(503,'Sign-out unavailable. Please retry')}}
-  const r=NextResponse.json({ok:true},{headers:safeHeaders});clearSession(r);r.cookies.delete(otpCookie);r.cookies.delete(PUSH_COOKIE);r.cookies.delete('cc_intro_v4');r.cookies.delete('cc_referral');return r
+  const r=NextResponse.json({ok:true},{headers:safeHeaders});clearSession(r);r.cookies.delete(otpCookie);r.cookies.delete(PUSH_COOKIE);r.cookies.delete(INTRO_COOKIE);r.cookies.delete('cc_intro_v4');r.cookies.delete('cc_referral');return r
  }
  if(action==='loginPassword'){
   const parsed=z.object({email:emailSchema,password:z.string().min(1).max(128)}).safeParse(raw);
@@ -71,6 +73,7 @@ export async function POST(request:NextRequest){
    if(!decoded.email_verified||!profile.exists||!['active','temporarily_suspended'].includes(resolveAccountModerationState(profile.data()!,Date.now()).status))return errorResponse(403,'Account unavailable or email not verified');
    const cookie=await auth().createSessionCookie(result.idToken,{expiresIn:5*24*60*60*1000});
    const reply=NextResponse.json({ok:true},{headers:safeHeaders});setSession(reply,cookie);reply.cookies.delete(REFERRAL_COOKIE);
+   await persistIntroduction(decoded.uid,request.cookies.get(INTRO_COOKIE)?.value).catch(()=>console.warn('Intro progress unavailable'));
    if(!profile.data()?.referralCode||profile.data()?.referralLinkPending)await prepareInvites(decoded.uid);
    return reply;
   }catch{return errorResponse(503,'Sign-in unavailable')}
@@ -174,7 +177,7 @@ export async function POST(request:NextRequest){
       if((await tx.get(profile)).exists)throw Error('PROFILE_EXISTS');
       const referral=await registrationFields(tx,email,fresh,claimed.visit);
       tx.create(handle,{uid:user!.uid});
-      tx.create(profile,{...referral,emailVerifiedAt:FieldValue.serverTimestamp(),uid:user!.uid,email,handle:p.handle,name:p.name,...campusFields(details??initialCampusDetails(email),email),enrollmentNumber:mailbox?email.split('@')[0]:'',privacy:'campus',bio:'',emailYear:mailbox?.year??null,emailBranchCode:mailbox?.code??null,verifiedInstitutionalEmail:Boolean(mailbox),acceptTerms:true,acknowledgePrivacy:true,consentAt:FieldValue.serverTimestamp(),createdAt:FieldValue.serverTimestamp()});
+      tx.create(profile,{...referral,rulesOnboarding:{version:RULES_VERSION,next:0},emailVerifiedAt:FieldValue.serverTimestamp(),uid:user!.uid,email,handle:p.handle,name:p.name,...campusFields(details??initialCampusDetails(email),email),enrollmentNumber:mailbox?email.split('@')[0]:'',privacy:'campus',bio:'',emailYear:mailbox?.year??null,emailBranchCode:mailbox?.code??null,verifiedInstitutionalEmail:Boolean(mailbox),acceptTerms:true,acknowledgePrivacy:true,consentAt:FieldValue.serverTimestamp(),createdAt:FieldValue.serverTimestamp()});
      });
     }catch(e){if(e instanceof Error&&e.message==='HANDLE_TAKEN')return errorResponse(409,'Username was just taken. Restart email verification and choose another');if(e instanceof Error&&e.message==='PROFILE_EXISTS')return errorResponse(409,'Account already exists. Sign in');throw e}
    }else if(user)await auth().updateUser(user.uid,{emailVerified:true,password:parsed.data.password});
@@ -184,6 +187,7 @@ export async function POST(request:NextRequest){
    await signIn(user.uid,response);
    response.cookies.delete(otpCookie);
    response.cookies.delete(REFERRAL_COOKIE);
+   await persistIntroduction(user.uid,request.cookies.get(INTRO_COOKIE)?.value).catch(()=>console.warn('Intro progress unavailable'));
    if(!existingProfile?.exists||existingProfile.data()?.referralLinkPending)await prepareInvites(user.uid);
    return response;
   }catch{return errorResponse(503,'Unable to complete sign-in. Please retry')}
