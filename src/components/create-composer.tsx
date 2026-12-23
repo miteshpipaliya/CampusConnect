@@ -5,15 +5,15 @@ import {uploadFile,readVideoDuration,readVideoSize,captureVideoPoster} from '@/l
 import {validateFileForPurpose,canPublish} from '@/lib/core/content-rules';
 type Kind='post'|'story'|'reel';
 type Item={file:File;key:string;id?:string;thumbMediaId?:string;progress:number;error?:string;alt:string;url:string};
-export function CreateComposer({onClose,onPublished,initialKind}:{onClose:()=>void;onPublished:()=>void;initialKind?:Kind}){
+export function CreateComposer({onClose,onPublished,initialKind,initialTag}:{initialTag?:string;onClose:()=>void;onPublished:()=>void;initialKind?:Kind}){
  const [overlayText,setOverlayText]=useState(''),[overlayColor,setOverlayColor]=useState('#ffffff'),[pollQuestion,setPollQuestion]=useState(''),[pollA,setPollA]=useState(''),[pollB,setPollB]=useState('');
  const [location,setLocation]=useState(''),[hideLikeCount,setHideLikeCount]=useState(false),[commentsOff,setCommentsOff]=useState(false);
- const [kind,setKind]=useState<Kind|null>(initialKind??null),[items,setItems]=useState<Item[]>([]),[caption,setCaption]=useState(''),[audience,setAudience]=useState<'all'|'close'>('all'),[ratio,setRatio]=useState('1 / 1'),[filter,setFilter]=useState('none'),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [kind,setKind]=useState<Kind|null>(initialKind??null),[items,setItems]=useState<Item[]>([]),[caption,setCaption]=useState(initialTag?'#'+initialTag+' ':''),[audience,setAudience]=useState<'all'|'close'>('all'),[ratio,setRatio]=useState('1 / 1'),[filter,setFilter]=useState('none'),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const abort=useRef<AbortController|null>(null);
  const itemsRef=useRef<Item[]>([]);
  itemsRef.current=items;
  useEffect(()=>()=>{abort.current?.abort();itemsRef.current.forEach(item=>URL.revokeObjectURL(item.url))},[]);
- function close(){if(busy)return;if((items.length||caption.trim())&&!window.confirm('Discard your unsaved creation?'))return;items.forEach(i=>URL.revokeObjectURL(i.url));onClose()}
+ function close(){if(busy)return;if((items.length||caption.trim()!==(initialTag?'#'+initialTag:''))&&!window.confirm('Discard your unsaved creation?'))return;items.forEach(i=>URL.revokeObjectURL(i.url));onClose()}
  function addFiles(files:FileList|null){if(!files||!kind)return;const incoming=Array.from(files);if(items.length+incoming.length>(kind==='post'?10:1)){setError(kind==='post'?'Maximum 10 files':'Select one file');return}
   const allowed=incoming.filter(f=>{const result=validateFileForPurpose({type:f.type,size:f.size,...(f.type.startsWith('video/')&&(kind==='story'||kind==='reel')?{durationSec:1}:{})},kind);return result.ok&&(kind!=='reel'||f.type.startsWith('video/'))});
   if(allowed.length!==incoming.length){setError('Unsupported file type');return}

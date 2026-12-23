@@ -2,8 +2,10 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {Avatar} from './avatar';
+import {StudentFields} from './campus/student-fields';
+import type {CampusDetails, BranchCode} from '@/lib/student-email';
 import {AvatarCrop} from './avatar-crop';
-type Profile={handle:string;name:string;bio:string;website:string;branch:string;division:string;relationshipStatus:string;relationshipVisibility:'me'|'followers'|'campus';privacy:'campus'|'private';avatarMediaId:string|null};
+type Profile={handle:string;name:string;bio:string;website:string;campus:CampusDetails;mailboxCode:BranchCode|null;privacy:'campus'|'private';avatarMediaId:string|null};
 export function ProfileSettings(){
  const photoInput=useRef<HTMLInputElement>(null),[cropFile,setCropFile]=useState<File|null>(null),[photoBusy,setPhotoBusy]=useState(false),[photoVersion,setPhotoVersion]=useState(0);
  const [profile,setProfile]=useState<Profile|null>(null),[handle,setHandle]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
@@ -29,9 +31,8 @@ export function ProfileSettings(){
  }
  async function save(event:FormEvent){event.preventDefault();if(!profile)return;setBusy(true);setError('');setMessage('');
  try{
-  const {handle:currentHandle,avatarMediaId,branch,division,...settings}=profile;
-  void branch;void division;void avatarMediaId;
-  const response=await fetch('/api/profile/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});
+  const {handle:currentHandle,name,bio,website,campus,privacy}=profile;
+  const response=await fetch('/api/profile/settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,bio,website,campus,privacy})});
   const result=await response.json();if(!response.ok)throw Error(result.error??'Unable to save');
   if(handle.trim().toLowerCase()!==currentHandle){const rename=await fetch('/api/profile/username',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:handle.trim().toLowerCase()})});const renameResult=await rename.json();if(!rename.ok)throw Error('Settings saved, but username change failed: '+(renameResult.error??'Unavailable'));change('handle',renameResult.handle)}
   setMessage('Your profile settings were saved.');
@@ -39,9 +40,9 @@ export function ProfileSettings(){
  }
  if(error&&!profile)return <section className="cc-live-empty" role="alert">{error}</section>;
  if(!profile)return <section className="cc-live-empty">Loading your settings…</section>;
- return <section className="cc-real-profile" style={{maxWidth:680,margin:'0 auto',padding:'24px'}}><h1>Edit profile</h1><p>Update the information displayed on your campus profile.</p>
+ return <section className="cc-real-profile" style={{maxWidth:680,margin:'0 auto',padding:'clamp(8px,2vw,24px)'}}><h1>Edit profile</h1><p>Update the information displayed on your campus profile.</p>
  {cropFile&&<AvatarCrop file={cropFile} onCancel={()=>setCropFile(null)} onConfirm={async file=>{await uploadAvatar(file);setCropFile(null)}}/>}
- <div style={{display:'flex',gap:20,alignItems:'center',padding:'16px 0'}}>
+ <div style={{display:'flex',flexWrap:'wrap',gap:20,alignItems:'center',padding:'16px 0'}}>
   <Avatar key={photoVersion} user={{name:profile.name,handle:profile.handle,avatarMediaId:profile.avatarMediaId}} size={150}/>
   <div style={{display:'grid',gap:10}}><strong>Profile picture</strong><input ref={photoInput} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e=>{const f=e.target.files?.[0];if(f)setCropFile(f)}}/>
    <button type="button" disabled={photoBusy} onClick={()=>photoInput.current?.click()}>Upload / crop photo</button>
@@ -52,8 +53,7 @@ export function ProfileSettings(){
  <label>Full name<input required minLength={2} maxLength={70} value={profile.name} onChange={e=>change('name',e.target.value)}/></label>
  <label>Bio<textarea maxLength={150} rows={4} value={profile.bio} onChange={e=>change('bio',e.target.value)}/></label>
  <label>Website<input type="url" placeholder="https://example.com" maxLength={200} value={profile.website} onChange={e=>change('website',e.target.value)}/></label>
- <label>Relationship status<select value={profile.relationshipStatus} onChange={e=>change('relationshipStatus',e.target.value)}>{['','Single','In Relationship','Engaged','Married','Situationship'].map(x=><option key={x} value={x}>{x||'Not specified'}</option>)}</select></label>
- <label>Relationship visibility<select value={profile.relationshipVisibility} onChange={e=>change('relationshipVisibility',e.target.value as Profile['relationshipVisibility'])}><option value="me">Only me</option><option value="followers">Followers</option><option value="campus">Campus</option></select></label>
+ <StudentFields value={profile.campus} code={profile.mailboxCode} onChange={v=>change('campus',v)}/>
  <label>Account privacy<select value={profile.privacy} onChange={e=>change('privacy',e.target.value as Profile['privacy'])}><option value="campus">Campus visible</option><option value="private">Private</option></select></label>
  {error&&<p role="alert" className="form-error">{error}</p>}{message&&<p role="status">{message}</p>}
  <button type="submit" className="primary-button full" disabled={busy}>{busy?'Saving…':'Save profile changes'}</button>

@@ -1,0 +1,55 @@
+.player p {
+  line-height: 1.55;
+  color: #c1bfce;
+  font-size: 15px;
+}
+.player summary,
+.spoken {
+  color: #c4aeff;
+  font-weight: 700;
+}
+.player {
+  background: #191925;
+  border: 1px solid #393450;
+  padding: clamp(14px, 2.1vw, 30px);
+  border-radius: 20px;
+  min-width: 0;
+  color: #fff;
+  text-align: left;
+}
+.player label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+}
+.player select {
+  min-width: 0;
+  margin-left: auto;
+  font: inherit;
+  font-size: 14px;
+  background: #2a263f;
+  border: 1px solid #514973;
+  border-radius: 10px;
+  padding: 10px;
+  color: white;
+  max-width: 64%;
+}
+.player audio {
+  display: block;
+  width: 100%;
+  margin: 18px 0 12px;
+  color-scheme: dark;
+}
+.player .caption {
+  min-height: 3.1em;
+  margin: 8px 0;
+}
+.player summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.player details p {
+  max-height: 200px;
+  overflow: auto;
+}

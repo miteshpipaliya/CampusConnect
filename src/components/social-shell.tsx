@@ -1,4 +1,7 @@
 'use client';
+import dynamic from 'next/dynamic';
+import {RULES_VERSION} from '@/lib/core/rules-onboarding';
+import {notifySessionChange, listenForSessionChange, useLiveUpdates} from '@/lib/client/live-updates';
 
 import Link from 'next/link';
 import {SuspensionScreen} from './account/suspension-screen';
@@ -33,6 +36,7 @@ import {StreamConnectionProvider} from './chat/stream-connection';
 import { useRouter } from 'next/navigation';
 
 type NavItem={label:string;href:string};
+const RulesOnboarding=dynamic(()=>import('./campus/rules-onboarding').then(mod=>mod.RulesOnboarding));
 const links:NavItem[]=[{label:'Home',href:'/home'},{label:'Reels',href:'/reels'},{label:'Messages',href:'/messages'},{label:'Search',href:'/explore'},{label:'Notifications',href:'/notifications'},{label:'Create',href:'/home?compose=1'},{label:'Dashboard',href:'/dashboard'},{label:'Profile',href:'/profile/me'}];
 const mobileLabels=new Set(['Home','Reels','Messages','Search','Profile']);
 function Badge({count,label,mobile=false}:{count:number;label:string;mobile?:boolean}){const value=badgeLabel(count,mobile);return value?<b className="cc-nav-badge" aria-label={label} title={count+' '+label.toLowerCase()}>{value}</b>:null}
@@ -76,6 +80,14 @@ export default function SocialShell({ children }: { children: ReactNode }) {
   const [panel,setPanel]=useState<'notifications'|null>(null);
   const [liveUnread,setLiveUnread]=useState<number|null>(null);
   const [uid,setUid]=useState<string|null>(null);
+  const [rulesStep,setRulesStep]=useState<number|null>(null);
+  const dismissed=useRef<string|null>(null);
+  const closeRules=useCallback(()=>{dismissed.current=uid;setRulesStep(null)},[uid]);
+  const deferRules=useCallback(()=>{
+    try{sessionStorage.setItem(RULES_VERSION+':later:'+uid,'1')}catch{/* Tab storage is optional. */}
+    closeRules();
+  },[uid,closeRules]);
+  const showRules=actualPath==='/home'&&rulesStep!==null;
   const [owner,setOwner]=useState(false);
   const [restriction,setRestriction]=useState<{suspensionEndsAt:number;serverNow:number;publicReason:string}|null>(null);
   const [handle,setHandle]=useState<string|null>(null),[checked,setChecked]=useState(false),[section,setSection]=useState(params.get('section')||'home');
@@ -85,8 +97,9 @@ export default function SocialShell({ children }: { children: ReactNode }) {
   const mobileCreateRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{setMobileCreate(false)},[actualPath,params]);
   useEffect(()=>{if(!mobileCreate)return;const outside=(e:PointerEvent)=>{if(!mobileCreateRef.current?.contains(e.target as Node))setMobileCreate(false)};const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMobileCreate(false);mobileCreateRef.current?.querySelector('button')?.focus()}};document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key)}},[mobileCreate]);
+  useLiveUpdates(checked?uid:null,pathname);
   useVisualViewport();
-  const logout=async()=>{setMenuError('');try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});if(!r.ok)throw Error('Sign out failed');queryClient.clear();await clearPwaDevice();window.location.assign('/')}catch{setMenuError('Sign out failed')}};
+  const logout=async()=>{setMenuError('');try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});if(!r.ok)throw Error('Sign out failed');notifySessionChange();queryClient.clear();await clearPwaDevice();window.location.assign('/')}catch{setMenuError('Sign out failed')}};
   const changeMenu=useCallback((open:boolean)=>{if(open)setPanel(null);setMenu(open)},[]);
   const summary=useQuery({queryKey:userKey(uid,'notification-summary',liveUnread===null?'fallback':'live'),enabled:checked&&Boolean(uid),queryFn:async({signal})=>{
    const response=await fetch('/api/notifications/summary'+(liveUnread===null?'':'?messages=0'),{cache:'no-store',signal});
@@ -110,7 +123,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
    }).catch(()=>{});
   },[]);
   useEffect(()=>{
-   let live=true,busy=false;
+   let live=true,busy=false,changed=false;
    const verify=async()=>{
     if(busy||document.hidden)return;
     busy=true;
@@ -120,8 +133,12 @@ export default function SocialShell({ children }: { children: ReactNode }) {
      if(response.ok){
       const x=await response.json();if(!live)return;
       const next=x?.user?.uid,previous=queryClient.getQueryData<string>(['cc-active-uid']);
-      if(previous&&previous!==next)queryClient.clear();
+      if(previous&&previous!==next){queryClient.clear();window.location.replace('/home');return}
       if(!next||!x.user.profile?.handle){router.replace('/');return}
+      const rules=x.user.rulesOnboarding;
+      let later=dismissed.current===next;
+      try{later ||= sessionStorage.getItem(RULES_VERSION+':later:'+next)==='1'}catch{/* Tab storage is optional. */}
+      setRulesStep(!later&&rules?.required&&Number.isInteger(rules.step)?rules.step:null);
       queryClient.setQueryData(['cc-active-uid'],next);setUid(next);setHandle(x.user.profile.handle);setAvatarMediaId(x.user.profile.avatarMediaId||null);setOwner(x.user.admin===true);setRestriction(null);setChecked(true);return;
      }
      const status=await fetch('/api/account/status',{cache:'no-store'});const data=await status.json();if(!live)return;
@@ -129,31 +146,36 @@ export default function SocialShell({ children }: { children: ReactNode }) {
      if(data.status==='temporarily_suspended'&&typeof data.suspensionEndsAt==='number'){setRestriction(data);setChecked(true)}
      else if(status.status===401||data.status==='permanently_banned'||data.status==='deleted'){setRestriction(null);router.replace('/')}
      else{setChecked(false)}
-    }catch{if(live){await queryClient.cancelQueries();queryClient.clear();setUid(null);setHandle(null);setOwner(false);setChecked(false)}}finally{busy=false}
+    }catch{if(live){await queryClient.cancelQueries();queryClient.clear();setUid(null);setHandle(null);setOwner(false);setChecked(false)}}finally{busy=false;if(changed&&live){changed=false;void verify()}}
    };
+   const stop=listenForSessionChange(()=>{
+    setChecked(false);
+    if(busy)changed=true;
+    else void verify();
+   });
    void verify();const timer=window.setInterval(verify,20000);document.addEventListener('visibilitychange',verify);window.addEventListener('focus',verify);window.addEventListener('online',verify);
-   return()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',verify);window.removeEventListener('focus',verify);window.removeEventListener('online',verify)};
+   return()=>{live=false;stop();clearInterval(timer);document.removeEventListener('visibilitychange',verify);window.removeEventListener('focus',verify);window.removeEventListener('online',verify)};
   },[router,queryClient]);
   useEffect(()=>{if(!uid)return;let live=true;void fetch('/api/chat',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(live)setRecent(Array.isArray(d?.conversations)?d.conversations.slice(0,3):[])}).catch(()=>{});return()=>{live=false}},[uid]);
   useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenu(false);setPanel(null)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[]);
   useEffect(()=>{setPanel(null);setMenu(false);setMobileMore(false)},[actualPath,params]);
   if(restriction)return <SuspensionScreen {...restriction} onLogout={()=>void logout()} error={menuError}/>;
   if(!checked||!handle)return <LoadingSkeleton kind="shell"/>;
-  return <ShellSession.Provider value={uid}><StreamConnectionProvider key={uid} enabled={true}><PushConnection/><LiveMessageActivity onUnread={setLiveUnread} onRecent={setRecent}/><div className={'cc-app cc-shell-v2'+(panel?' cc-panel-open':'')+(panel?' cc-force-rail':'')+(!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')?' cc-with-suggestions':'')+(pathname.startsWith('/explore')?' cc-explore-mode':'')+(pathname==='/home'?' cc-home-mode':'')+(pathname.startsWith('/reels')?' cc-reels-mode':pathname.startsWith('/profile')?' cc-profile-mode':(section==='chat'||pathname.startsWith('/messages'))?' cc-chat-mode':'')}>
+  return <ShellSession.Provider value={uid}><StreamConnectionProvider key={uid} enabled={true}><PushConnection/><LiveMessageActivity onUnread={setLiveUnread} onRecent={setRecent}/><div inert={showRules} className={'cc-app cc-shell-v2'+(panel?' cc-panel-open':'')+(panel?' cc-force-rail':'')+(!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/settings')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')?' cc-with-suggestions':'')+(pathname.startsWith('/explore')?' cc-explore-mode':'')+(pathname==='/home'?' cc-home-mode':'')+(pathname.startsWith('/reels')?' cc-reels-mode':pathname.startsWith('/profile')?' cc-profile-mode':(section==='chat'||pathname.startsWith('/messages'))?' cc-chat-mode':'')}>
     <aside className="cc-sidebar" aria-label="Site navigation">
       <Brand />
       <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} onPanel={name=>{setMenu(false);setPanel(old=>old===name?null:name)}}/>
-      <MoreMenu open={menu} setOpen={changeMenu}>{owner&&<Link role="menuitem" href="/admin" onClick={()=>setMenu(false)}>Admin Panel</Link>}<Link role="menuitem" href="/settings" onClick={()=>setMenu(false)}>Settings</Link><Link role="menuitem" href="/settings/saved" onClick={()=>setMenu(false)}>Saved</Link><Link role="menuitem" href="/home?section=community" onClick={()=>setMenu(false)}>Community</Link><Link role="menuitem" href="/settings/install-app" onClick={()=>setMenu(false)}>Install CampusConnect</Link><PushSettings/><hr/><button role="menuitem" onClick={()=>void logout()}>Log out</button>{menuError&&<p role="alert">{menuError}</p>}</MoreMenu>
+      <MoreMenu open={menu} setOpen={changeMenu}>{owner&&<Link role="menuitem" href="/admin" onClick={()=>setMenu(false)}>Admin Panel</Link>}<Link role="menuitem" href="/settings" onClick={()=>setMenu(false)}>Settings</Link><Link role="menuitem" href="/settings/saved" onClick={()=>setMenu(false)}>Saved</Link><Link role="menuitem" href="/communities" onClick={()=>setMenu(false)}>Communities</Link><Link role="menuitem" href="/leaderboard" onClick={()=>setMenu(false)}>Leaderboard</Link><Link role="menuitem" href="/settings/install-app" onClick={()=>setMenu(false)}>Install CampusConnect</Link><PushSettings/><hr/><button role="menuitem" onClick={()=>void logout()}>Log out</button>{menuError&&<p role="alert">{menuError}</p>}</MoreMenu>
 
     </aside>
     <main className="cc-main" id="main-content">
       <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label={brand.name+" home"}>{brand.name}</Link><div className="cc-mobile-home-actions"><InstallPrompt variant="icon"/><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></div></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
       <OfflineBanner/><div className="cc-page">{children}</div>
     </main>
-    {!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}
+    {!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/settings')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}
     <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} mobile />
     <MobileMoreSheet open={mobileMore} onClose={()=>setMobileMore(false)} onLogout={()=>void logout()} error={menuError}/>
     {panel&&<SidePanel label="Notifications" onClose={()=>setPanel(null)}><NotificationsFeed/></SidePanel>}
     {(pathname==='/home'||pathname.startsWith('/explore')||pathname.startsWith('/reels')||pathname.startsWith('/profile'))&&<Link href="/messages" className="cc-messages-pill"><Send size={23}/> Messages <span className="cc-recent-avatars">{recent.map(m=><Avatar key={m.handle} user={{handle:m.handle,avatarUrl:m.avatarUrl,avatarMediaId:m.avatarMediaId}} size={24}/>)}</span><Badge count={counts.unreadMessages} label="Unread conversations"/></Link>}
-  </div></StreamConnectionProvider></ShellSession.Provider>;
+  </div>{showRules&&<RulesOnboarding key={uid} initialStep={rulesStep} onComplete={closeRules} onLater={deferRules}/>}</StreamConnectionProvider></ShellSession.Provider>;
 }
