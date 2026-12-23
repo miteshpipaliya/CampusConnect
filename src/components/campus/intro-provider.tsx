@@ -51,17 +51,27 @@ export function useIntro() {
   return v;
 }
 async function api(action?: 'start' | 'finish') {
-  const r = await fetch('/api/introduction', {
-    cache: 'no-store',
-    credentials: 'same-origin',
-    signal: AbortSignal.timeout(8000),
-    ...(action
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }
-      : {}),
-  });
-  const d = await r.json();
-  if (!r.ok) throw Error(d.error || 'Introduction service unavailable');
-  return { completed: Boolean(d.completed), persist: d.persist !== false };
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch('/api/introduction', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+      ...(action
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }
+        : {}),
+    });
+    const data: unknown = await response.json().catch(() => ({}));
+    const payload =
+      data && typeof data === 'object' ? (data as { error?: unknown; completed?: unknown; persist?: unknown }) : {};
+    if (!response.ok) {
+      throw Error(typeof payload.error === 'string' ? payload.error : 'Introduction service unavailable');
+    }
+    return { completed: Boolean(payload.completed), persist: payload.persist !== false };
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 export function IntroProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -82,6 +92,7 @@ export function IntroProvider({ children }: { children: ReactNode }) {
     [progress, setProgress] = useState(0),
     [message, setMessage] = useState('');
   const serverStarted = useRef(false);
+  const audioFailed = useRef(false);
   const phaseRef = useRef<Phase>('checking');
   const update = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -200,12 +211,29 @@ export function IntroProvider({ children }: { children: ReactNode }) {
     last.current = -1;
     lastTick.current = -1;
     update('starting');
-    if (a.error) a.load();
-    a.currentTime = 0;
-    a.volume = 1;
-    a.playbackRate = 1;
+    try {
+      // Retry a failed cached media URL with a fresh request URL. Keep play()
+      // in this click handler so mobile browsers still see a user gesture.
+      if (audioFailed.current || a.error) {
+        a.src = INTRO_AUDIO + '?v=' + INTRO_VERSION + '-' + Date.now().toString(36);
+        a.load();
+        audioFailed.current = false;
+      }
+      a.currentTime = 0;
+      a.volume = 1;
+      a.playbackRate = 1;
+    } catch (error) {
+      fail(error);
+      return;
+    }
     // Preserve activation: play inside the click handler, not after an awaited API.
-    const play = a.play();
+    let play: Promise<void>;
+    try {
+      play = a.play();
+    } catch (error) {
+      fail(error);
+      return;
+    }
     cancelAnimationFrame(frame.current);
     void api('start')
       .then(({ completed: complete, persist }) => {
@@ -284,7 +312,7 @@ export function IntroProvider({ children }: { children: ReactNode }) {
         <audio
           ref={audio}
           src={INTRO_AUDIO + '?v=' + INTRO_VERSION + '-0f4b0119'}
-          preload="metadata"
+          preload="none"
           hidden
           onEnded={endedEvent}
           onWaiting={() => {
@@ -302,6 +330,7 @@ export function IntroProvider({ children }: { children: ReactNode }) {
               update('interrupted');
           }}
           onError={() => {
+            audioFailed.current = true;
             if (active.current) fail(Error('Audio could not load. Tap to retry.'));
           }}
         />
