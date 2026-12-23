@@ -311,3 +311,51 @@ test('BVM and personal accounts can follow, publish and view posts, Reels, stori
   assert.ok((await first.call('/api/notifications')).items.length);
   await gmail.call('/api/follow', { handle: first.handle }, 200, 'DELETE');
 });
+
+test('desktop BVM signup and mobile personal invite complete through Chromium and both emulators', async () => {
+  const { chromium } = await import('@playwright/test');
+  const browser = await chromium.launch();
+  try {
+    const signup = async (width, email, path, handle) => {
+      const page = await browser.newPage({ viewport: { width, height: 850 }, serviceWorkers: 'block' });
+      page.setDefaultTimeout(12000);
+      await page.goto(origin + path);
+      await page.getByLabel('Email address').fill(email);
+      await page.getByRole('button', { name: 'Send verification code' }).click();
+      const digit = page.getByLabel('Verification code digit 1', { exact: true });
+      await digit.waitFor();
+      assert.ok(mail.has(email));
+      await digit.fill(mail.get(email));
+      await page.getByRole('button', { name: 'Verify code' }).click();
+      await page.getByLabel('Full name').fill('Campus Demo');
+      await page.getByLabel('Username').fill(handle);
+      await page.getByRole('checkbox').nth(0).check();
+      await page.getByRole('checkbox').nth(1).check();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await page.locator('input[name=password]').fill(password);
+      await page.getByLabel('Confirm password').fill(password);
+      await page.getByRole('button', { name: 'Save password & enter CampusConnect' }).click();
+      await page.waitForURL(origin + '/home');
+      await page.locator('.cc-app').waitFor();
+      await page.goto(origin + '/profile/me');
+      await page.getByRole('link', { name: 'Referral link', exact: true }).waitFor();
+      return page;
+    };
+    const desktop = await signup(
+      1440,
+      '26it' + String(Date.now()).slice(-8) + '@bvmengineering.ac.in',
+      '/register',
+      'desktop' + run,
+    );
+    await desktop.getByText(/BVM student email verified/).waitFor();
+    await desktop.getByRole('link', { name: 'Referral link', exact: true }).click();
+    const invite = await desktop.getByLabel('Your referral link').inputValue();
+    assert.equal(new URL(invite).origin, origin);
+    const mobile = await signup(390, 'mobile' + run + '@outlook.com', new URL(invite).pathname, 'mobile' + run);
+    await mobile.getByText('Email verified', { exact: true }).waitFor();
+    await desktop.reload();
+    await desktop.locator('.cc-referral-history').getByText('@mobile' + run, { exact: true }).waitFor();
+  } finally {
+    await browser.close();
+  }
+});

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AudioLines } from 'lucide-react';
 import styles from './campus.module.css';
 
@@ -19,8 +19,11 @@ export function BugBoyPlayer() {
   const [failed, setFailed] = useState(false);
   const [words, setWords] = useState<Word[]>([]);
   const [time, setTime] = useState(0);
+  const audio = useRef<HTMLAudioElement>(null);
   const intro = track === 'introduction';
   useEffect(() => {
+    // A cached missing file can fail before React attaches onError.
+    if (audio.current?.error) setFailed(true);
     const controller = new AbortController();
     void fetch(intro ? '/data/introduction-timings.json' : '/data/rules-timings.json', {
       signal: controller.signal,
@@ -58,9 +61,10 @@ export function BugBoyPlayer() {
       </label>
       <audio
         key={track}
+        ref={audio}
         aria-label="BugBoy audio"
         controls
-        preload="metadata"
+        preload="none"
         src={intro ? '/audio/introduction.mp3' : '/audio/rules/' + track + '.mp3'}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onError={() => setFailed(true)}
