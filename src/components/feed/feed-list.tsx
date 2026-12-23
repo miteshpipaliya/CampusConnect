@@ -45,9 +45,22 @@ function FeedPost({post:p,changed}:{post:Post;changed:()=>void}){
 }
 export function FeedList({epoch=0}:{epoch?:number}){
  const uid=useShellUid();
+ const [hasUpdates,setUpdates]=useState(false);
  const query=useInfiniteQuery({queryKey:userKey(uid,'home-feed',epoch),enabled:Boolean(uid),initialPageParam:'',queryFn:({pageParam,signal})=>json<Page>('/api/posts?limit=10'+(pageParam?'&cursor='+encodeURIComponent(pageParam):''),signal),getNextPageParam:last=>last.nextCursor||undefined});
  const end=useRef<HTMLDivElement>(null),client=useQueryClient(),{hasNextPage,isFetchingNextPage,fetchNextPage}=query;
  useEffect(()=>{const node=end.current;if(!node||!hasNextPage)return;const observer=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!isFetchingNextPage)void fetchNextPage()},{rootMargin:'600px'});observer.observe(node);return()=>observer.disconnect()},[hasNextPage,isFetchingNextPage,fetchNextPage]);
+ useEffect(()=>{
+  const refresh=()=>{
+   if(document.hidden||!navigator.onLine)return;
+   // Do not jump to the top or reset an in-progress comment while someone is reading.
+   if(window.scrollY>120||document.querySelector('.cc-feed-comment-box input:focus')||(client.getQueryData<{pages:Page[]}>(userKey(uid,'home-feed',epoch))?.pages.length??0)>1){
+    setUpdates(true);
+   }else void client.invalidateQueries({queryKey:userKey(uid,'home-feed',epoch)});
+  };
+  window.addEventListener('cc-feed-updated',refresh);
+  window.addEventListener('online',refresh);
+  return()=>{window.removeEventListener('cc-feed-updated',refresh);window.removeEventListener('online',refresh)};
+ },[uid,client,epoch]);
  const posts=[...new Map((query.data?.pages.flatMap(p=>p.posts)||[]).map(p=>[p.id,p])).values()];
- return <div>{query.isPending&&<div className="cc-feed-skeleton" aria-label="Loading posts"/>}{query.isError&&<p role="alert">Feed unavailable <button onClick={()=>{void query.refetch()}}>Retry</button></p>}{posts.map(post=><FeedPost key={post.id} post={post} changed={()=>void client.invalidateQueries({queryKey:userKey(uid,'home-feed',epoch)})}/>)}<div ref={end} className="cc-feed-end">{isFetchingNextPage?'Loading more…':!hasNextPage&&posts.length?"You're all caught up":!query.isPending&&!posts.length?'No posts yet.':''}</div></div>
+ return <div>{hasUpdates&&<button type="button" className="primary-button" style={{position:'sticky',top:68,zIndex:4,display:'block',margin:'8px auto'}} onClick={()=>{setUpdates(false);window.scrollTo({top:0});void client.resetQueries({queryKey:userKey(uid,'home-feed',epoch)})}}>Refresh feed</button>}{query.isPending&&<div className="cc-feed-skeleton" aria-label="Loading posts"/>}{query.isError&&<p role="alert">Feed unavailable <button onClick={()=>{void query.refetch()}}>Retry</button></p>}{posts.map(post=><FeedPost key={post.id} post={post} changed={()=>void client.invalidateQueries({queryKey:userKey(uid,'home-feed',epoch)})}/>)}<div ref={end} className="cc-feed-end">{isFetchingNextPage?'Loading more…':!hasNextPage&&posts.length?"You're all caught up":!query.isPending&&!posts.length?'No posts yet.':''}</div></div>
 }

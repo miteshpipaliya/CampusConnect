@@ -16,9 +16,10 @@ function ReelFeedSession({startId}:{startId:string|null}){
  [loading,setLoading]=useState(true),[more,setMore]=useState(false),[active,setActive]=useState(0),
  [error,setError]=useState(''),[newReels,setNewReels]=useState(false);
  const scroller=useRef<HTMLDivElement>(null),end=useRef<HTMLDivElement>(null),fetching=useRef(false),request=useRef<AbortController|null>(null);
+ const refreshing=useRef<AbortController|null>(null);
  const itemsRef=useRef<Reel[]>([]);itemsRef.current=reels;
  const load=useCallback(async(next?:string)=>{
-  if(fetching.current)return;fetching.current=true;const controller=new AbortController();request.current=controller;setError('');
+  if(fetching.current)return;refreshing.current?.abort();fetching.current=true;const controller=new AbortController();request.current=controller;setError('');
   if(next)setMore(true);else if(!itemsRef.current.length)setLoading(true);
   try{
    const start=startId;
@@ -36,11 +37,15 @@ function ReelFeedSession({startId}:{startId:string|null}){
  const {volume,changeVolume}=useReelVolume();
  useEffect(()=>{void load();return()=>{request.current?.abort();request.current=null;fetching.current=false}},[load]);
  const refresh=useCallback(async()=>{
-  if(fetching.current||document.visibilityState!=='visible'||startId!==null)return;
+  if(fetching.current||document.visibilityState!=='visible'||!navigator.onLine||startId!==null)return;
+  refreshing.current?.abort();
+  const controller=new AbortController();
+  refreshing.current=controller;
   try{
-   const response=await fetch('/api/reels?limit=10',{cache:'no-store'});
+   const response=await fetch('/api/reels?limit=10',{cache:'no-store',signal:controller.signal});
    if(!response.ok)return;
    const data=await response.json() as Page;
+   if(controller.signal.aborted)return;
    const incoming=Array.isArray(data.reels)?data.reels:[];
    if(!incoming.length)return;
    const existing=itemsRef.current;
@@ -60,7 +65,7 @@ function ReelFeedSession({startId}:{startId:string|null}){
   document.addEventListener('visibilitychange',focus);
   window.addEventListener('focus',focus);
   window.addEventListener('campusconnect:reel-published',focus);
-  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',focus);window.removeEventListener('focus',focus);window.removeEventListener('campusconnect:reel-published',focus)};
+  return()=>{refreshing.current?.abort();clearInterval(timer);document.removeEventListener('visibilitychange',focus);window.removeEventListener('focus',focus);window.removeEventListener('campusconnect:reel-published',focus)};
  },[refresh]);
  useEffect(()=>{
   const observer=new IntersectionObserver(entries=>{

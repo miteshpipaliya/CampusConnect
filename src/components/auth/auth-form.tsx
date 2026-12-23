@@ -1,4 +1,5 @@
 'use client';
+import {notifySessionChange} from '@/lib/client/live-updates';
 import Link from 'next/link';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Eye,EyeOff,Mail,LockKeyhole,AtSign,UserRound,ShieldCheck} from 'lucide-react';
@@ -18,10 +19,10 @@ export function AuthForm({mode,onModeChange}:{mode:Mode;onModeChange?:(mode:Mode
  async function run(task:()=>Promise<void>){if(busy)return;setBusy(true);setMessage('');setError(false);try{await task()}catch(e){setMessage(e instanceof Error?e.message:'Please try again');setError(true)}finally{setBusy(false)}}
  async function sendCode(){if(!isAllowedEmail(email))throw Error('Enter a valid email address');const result=await api<{message:string}>({action:'requestOtp',purpose:mode,email:normalized()});setCode('');setStage('otp');setClock(Date.now());setResendAt(Date.now()+60000);setMessage(result.message)}
  function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();void run(async()=>{
- if(stage==='email'){if(mode==='login'){await api({action:'loginPassword',email:normalized(),password});location.assign('/home')}else await sendCode();return}
+ if(stage==='email'){if(mode==='login'){await api({action:'loginPassword',email:normalized(),password});notifySessionChange();location.assign('/home')}else await sendCode();return}
  if(stage==='otp'){if(!/^\d{6}$/.test(code))throw Error('Enter your six-digit code');const result=await api<{needsProfile:boolean}>({action:'verifyOtp',email:normalized(),code});if(mode==='reset'&&result.needsProfile){setStage('email');throw Error('No completed account found. Create an account instead.')}setNeedsProfile(result.needsProfile);setCampus(result.needsProfile?initialCampusDetails(email):null);setStage(result.needsProfile?'profile':'password');setMessage(bvmMailbox(email)?'BVM student email verified.':'Email verified.');return}
  if(stage==='profile'){if(campus&&!validateCourses(campus,email))throw Error('Choose a branch for your degree.');if(!acceptTerms||!acknowledgePrivacy)throw Error('Accept the terms and acknowledge the privacy policy.');setStage('password');return}
- if(password.length<12)throw Error('Use at least 12 characters.');if(password!==confirmation)throw Error('Passwords do not match.');await api({action:'finishOtp',email:normalized(),password,...(needsProfile?{profile:{campus, name,handle:handle.trim().toLowerCase(),acceptTerms,acknowledgePrivacy}}:{})});setStage('complete');
+ if(password.length<12)throw Error('Use at least 12 characters.');if(password!==confirmation)throw Error('Passwords do not match.');await api({action:'finishOtp',email:normalized(),password,...(needsProfile?{profile:{campus, name,handle:handle.trim().toLowerCase(),acceptTerms,acknowledgePrivacy}}:{})});notifySessionChange();setStage('complete');
  })}
  useEffect(()=>{
   if(stage!=='complete')return;

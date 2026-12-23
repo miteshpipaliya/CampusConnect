@@ -1,4 +1,5 @@
 'use client';
+import { listenForSessionChange } from '@/lib/client/live-updates';
 import styles from './campus.module.css';
 import Link from 'next/link';
 import { CampusScene } from './campus-scene';
@@ -8,14 +9,28 @@ import { useEffect, useState } from 'react';
 export function CampusAccountChoice() {
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/auth', { cache: 'no-store', signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!controller.signal.aborted) setSignedIn(Boolean(d?.user?.uid && d?.user?.profile?.handle));
-      })
-      .catch(() => {});
-    return () => controller.abort();
+    let request: AbortController | undefined;
+    const update = () => {
+      request?.abort();
+      const current = new AbortController();
+      request = current;
+      fetch('/api/auth', { cache: 'no-store', signal: current.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!current.signal.aborted) setSignedIn(Boolean(d?.user?.uid && d?.user?.profile?.handle));
+        })
+        .catch(() => {
+          if (!current.signal.aborted) setSignedIn(false);
+        });
+    };
+    update();
+    const stop = listenForSessionChange(update);
+    window.addEventListener('focus', update);
+    return () => {
+      stop();
+      request?.abort();
+      window.removeEventListener('focus', update);
+    };
   }, []);
   return (
     <main className={styles.entrance + ' ' + styles.account}>

@@ -1,4 +1,5 @@
 'use client';
+import {notifySessionChange, listenForSessionChange, useLiveUpdates} from '@/lib/client/live-updates';
 
 import Link from 'next/link';
 import {SuspensionScreen} from './account/suspension-screen';
@@ -85,8 +86,9 @@ export default function SocialShell({ children }: { children: ReactNode }) {
   const mobileCreateRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{setMobileCreate(false)},[actualPath,params]);
   useEffect(()=>{if(!mobileCreate)return;const outside=(e:PointerEvent)=>{if(!mobileCreateRef.current?.contains(e.target as Node))setMobileCreate(false)};const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMobileCreate(false);mobileCreateRef.current?.querySelector('button')?.focus()}};document.addEventListener('pointerdown',outside);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key)}},[mobileCreate]);
+  useLiveUpdates(checked?uid:null,pathname);
   useVisualViewport();
-  const logout=async()=>{setMenuError('');try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});if(!r.ok)throw Error('Sign out failed');queryClient.clear();await clearPwaDevice();window.location.assign('/')}catch{setMenuError('Sign out failed')}};
+  const logout=async()=>{setMenuError('');try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});if(!r.ok)throw Error('Sign out failed');notifySessionChange();queryClient.clear();await clearPwaDevice();window.location.assign('/')}catch{setMenuError('Sign out failed')}};
   const changeMenu=useCallback((open:boolean)=>{if(open)setPanel(null);setMenu(open)},[]);
   const summary=useQuery({queryKey:userKey(uid,'notification-summary',liveUnread===null?'fallback':'live'),enabled:checked&&Boolean(uid),queryFn:async({signal})=>{
    const response=await fetch('/api/notifications/summary'+(liveUnread===null?'':'?messages=0'),{cache:'no-store',signal});
@@ -110,7 +112,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
    }).catch(()=>{});
   },[]);
   useEffect(()=>{
-   let live=true,busy=false;
+   let live=true,busy=false,changed=false;
    const verify=async()=>{
     if(busy||document.hidden)return;
     busy=true;
@@ -120,7 +122,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
      if(response.ok){
       const x=await response.json();if(!live)return;
       const next=x?.user?.uid,previous=queryClient.getQueryData<string>(['cc-active-uid']);
-      if(previous&&previous!==next)queryClient.clear();
+      if(previous&&previous!==next){queryClient.clear();window.location.replace('/home');return}
       if(!next||!x.user.profile?.handle){router.replace('/');return}
       queryClient.setQueryData(['cc-active-uid'],next);setUid(next);setHandle(x.user.profile.handle);setAvatarMediaId(x.user.profile.avatarMediaId||null);setOwner(x.user.admin===true);setRestriction(null);setChecked(true);return;
      }
@@ -129,17 +131,22 @@ export default function SocialShell({ children }: { children: ReactNode }) {
      if(data.status==='temporarily_suspended'&&typeof data.suspensionEndsAt==='number'){setRestriction(data);setChecked(true)}
      else if(status.status===401||data.status==='permanently_banned'||data.status==='deleted'){setRestriction(null);router.replace('/')}
      else{setChecked(false)}
-    }catch{if(live){await queryClient.cancelQueries();queryClient.clear();setUid(null);setHandle(null);setOwner(false);setChecked(false)}}finally{busy=false}
+    }catch{if(live){await queryClient.cancelQueries();queryClient.clear();setUid(null);setHandle(null);setOwner(false);setChecked(false)}}finally{busy=false;if(changed&&live){changed=false;void verify()}}
    };
+   const stop=listenForSessionChange(()=>{
+    setChecked(false);
+    if(busy)changed=true;
+    else void verify();
+   });
    void verify();const timer=window.setInterval(verify,20000);document.addEventListener('visibilitychange',verify);window.addEventListener('focus',verify);window.addEventListener('online',verify);
-   return()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',verify);window.removeEventListener('focus',verify);window.removeEventListener('online',verify)};
+   return()=>{live=false;stop();clearInterval(timer);document.removeEventListener('visibilitychange',verify);window.removeEventListener('focus',verify);window.removeEventListener('online',verify)};
   },[router,queryClient]);
   useEffect(()=>{if(!uid)return;let live=true;void fetch('/api/chat',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(live)setRecent(Array.isArray(d?.conversations)?d.conversations.slice(0,3):[])}).catch(()=>{});return()=>{live=false}},[uid]);
   useEffect(()=>{const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenu(false);setPanel(null)}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[]);
   useEffect(()=>{setPanel(null);setMenu(false);setMobileMore(false)},[actualPath,params]);
   if(restriction)return <SuspensionScreen {...restriction} onLogout={()=>void logout()} error={menuError}/>;
   if(!checked||!handle)return <LoadingSkeleton kind="shell"/>;
-  return <ShellSession.Provider value={uid}><StreamConnectionProvider key={uid} enabled={true}><PushConnection/><LiveMessageActivity onUnread={setLiveUnread} onRecent={setRecent}/><div className={'cc-app cc-shell-v2'+(panel?' cc-panel-open':'')+(panel?' cc-force-rail':'')+(!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')?' cc-with-suggestions':'')+(pathname.startsWith('/explore')?' cc-explore-mode':'')+(pathname==='/home'?' cc-home-mode':'')+(pathname.startsWith('/reels')?' cc-reels-mode':pathname.startsWith('/profile')?' cc-profile-mode':(section==='chat'||pathname.startsWith('/messages'))?' cc-chat-mode':'')}>
+  return <ShellSession.Provider value={uid}><StreamConnectionProvider key={uid} enabled={true}><PushConnection/><LiveMessageActivity onUnread={setLiveUnread} onRecent={setRecent}/><div className={'cc-app cc-shell-v2'+(panel?' cc-panel-open':'')+(panel?' cc-force-rail':'')+(!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/settings')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')?' cc-with-suggestions':'')+(pathname.startsWith('/explore')?' cc-explore-mode':'')+(pathname==='/home'?' cc-home-mode':'')+(pathname.startsWith('/reels')?' cc-reels-mode':pathname.startsWith('/profile')?' cc-profile-mode':(section==='chat'||pathname.startsWith('/messages'))?' cc-chat-mode':'')}>
     <aside className="cc-sidebar" aria-label="Site navigation">
       <Brand />
       <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} onPanel={name=>{setMenu(false);setPanel(old=>old===name?null:name)}}/>
@@ -150,7 +157,7 @@ export default function SocialShell({ children }: { children: ReactNode }) {
       <header className={'cc-mobile-header'+(actualPath==='/home'?' cc-mobile-home-header':'')}>{actualPath==='/home'?<><div className="cc-mobile-create-wrap" ref={mobileCreateRef}><button type="button" className="cc-mobile-create-trigger" aria-label="Create" aria-expanded={mobileCreate} onClick={()=>setMobileCreate(v=>!v)}><NavIcon name="Create"/></button>{mobileCreate&&<div className="cc-mobile-create-menu" aria-label="Create content">{([{kind:'reel',label:'Reel',Icon:Film},{kind:'post',label:'Post',Icon:ImagePlus},{kind:'story',label:'Story',Icon:Camera}] as const).map(({kind,label,Icon})=><Link key={kind} href={'/home?compose=1&kind='+kind} onClick={()=>setMobileCreate(false)}><Icon size={22}/>{label}</Link>)}</div>}</div><Link href="/home" className="cc-mobile-centered-brand" aria-label={brand.name+" home"}>{brand.name}</Link><div className="cc-mobile-home-actions"><InstallPrompt variant="icon"/><Link className="cc-mobile-heart" href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link></div></>:<>{isRootTab(actualPath)?<Brand compact/>:<MobileBackBar path={actualPath}/>}<div className="cc-mobile-actions"><Link href="/home?compose=1" aria-label="Create"><NavIcon name="Create"/></Link><Link href="/notifications" aria-label="Notifications"><NavIcon name="Notifications"/><Badge count={counts.unread} label="Unread notifications" mobile/></Link><button type="button" aria-label="More" onClick={()=>setMobileMore(true)}><Menu size={24}/></button></div></>}</header>
       <OfflineBanner/><div className="cc-page">{children}</div>
     </main>
-    {!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}
+    {!pathname.startsWith('/explore')&&!pathname.startsWith('/profile')&&!pathname.startsWith('/settings')&&!pathname.startsWith('/reels')&&section!=='chat'&&!pathname.startsWith('/messages')&&<Suggestions handle={handle} avatarMediaId={avatarMediaId}/>}
     <Nav pathname={pathname} section={section} counts={counts} account={{handle,avatarMediaId}} mobile />
     <MobileMoreSheet open={mobileMore} onClose={()=>setMobileMore(false)} onLogout={()=>void logout()} error={menuError}/>
     {panel&&<SidePanel label="Notifications" onClose={()=>setPanel(null)}><NotificationsFeed/></SidePanel>}
