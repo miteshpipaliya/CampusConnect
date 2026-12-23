@@ -2,6 +2,7 @@
 import { campusTopic } from '@/lib/core/campus-topics';
 import { SocialPanels } from './social-panels';
 import { FeedList } from './feed/feed-list';
+import { PanelErrorBoundary } from './panel-error-boundary';
 import { CreateComposer } from './create-composer';
 import { LiveStories } from './live-stories';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -49,8 +50,12 @@ export function ConnectedFeed() {
       )}{' '}
       {(section === 'home' || section === 'community') && (
         <>
-          <LiveStories key={epoch} />
-          <FeedList epoch={epoch} />
+          <PanelErrorBoundary label="Stories">
+            <LiveStories key={epoch} />
+          </PanelErrorBoundary>
+          <PanelErrorBoundary label="Home feed">
+            <FeedList epoch={epoch} />
+          </PanelErrorBoundary>
         </>
       )}
     </section>
