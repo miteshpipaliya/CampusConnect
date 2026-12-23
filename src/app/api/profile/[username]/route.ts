@@ -1,4 +1,4 @@
-import {bvmMailbox} from '@/lib/student-email';
+import {bvmMailbox,visibleTo} from '@/lib/student-email';
 import {readLimit} from '@/lib/server/read-limit';
 import {NextRequest,NextResponse,after} from 'next/server';
 import {db} from '@/lib/server/services';
@@ -42,9 +42,12 @@ async function readRoute(request:NextRequest,{params}:{params:Promise<{username:
    reposts:Number(stored.reposts||0)};
   // Email ownership is distinct from a verified person badge. Do not publish mailbox details.
   const verification=false,mailbox=self?bvmMailbox(user.email):null;
-  const profile={uid:target.id,handle,name,branch:self?(d.branch||mailbox?.branch||''):'',division:self?(d.division||''):'',
-   ...(self?{bvmEmail:Boolean(mailbox),admissionYear:mailbox?.year??null}:{}),bio:allowed?bio:'',avatarMediaId,avatarUrl,
-   ...(allowed?{relationshipStatus:relationshipVisibility==='campus'||self||(relationshipVisibility==='followers'&&viewerRelation==='active')?relationshipStatus:undefined}:{}),
+  const academics=allowed&&visibleTo(d.academicVisibility,self,viewerRelation==='active');
+  const relationship=allowed&&visibleTo(relationshipVisibility,self,viewerRelation==='active');
+  const profile={uid:target.id,handle,name,
+   ...(academics?{branch:d.branch||mailbox?.branch||'',degree:d.degree||'',division:d.division||'',admissionYear:mailbox?.year??d.admissionYear??d.emailYear??null}:{}),
+   ...(self?{bvmEmail:Boolean(mailbox)}:{}),bio:allowed?bio:'',avatarMediaId,avatarUrl,
+   ...(relationship?{relationshipStatus}:{}),
    verified:verification};
   if(!allowed)return NextResponse.json({self:false,profile,verified:verification,viewerRelation,posts:[],tagged:[],reposts:[],highlights:[],private:isPrivateAccount(d),counters},{headers:safeHeaders});
   const [posts,reposts,stories,taggedDocs,closeFriend]=await Promise.all([

@@ -20,7 +20,7 @@ async function fixture(page:Page,existing=false){
  });return actions;
 }
 test('general email registration completes OTP, profile, consent and password without audio (mocked backend)',async({page})=>{
- const actions=await fixture(page);await page.goto('/register');await page.getByLabel('Email address').fill('example.user@gmail.com');await page.getByRole('button',{name:'Send verification code'}).click();await page.getByLabel('Verification code digit 1',{exact:true}).fill('111111');await page.getByRole('button',{name:'Verify code'}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Incorrect code');await page.getByLabel('Verification code digit 1',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verify code'}).click();await page.getByLabel('Full name').fill('Demo Person');await page.getByLabel('Username').fill('demo.person');await page.getByRole('checkbox').nth(0).check();await page.getByRole('checkbox').nth(1).check();await page.getByRole('button',{name:'Continue',exact:true}).click();await page.locator('input[name=password]').fill('example-password-123');await page.getByLabel('Confirm password').fill('example-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page).toHaveURL(/\/home$/);await expect(page.locator('.cc-app')).toBeVisible();expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp','verifyOtp','finishOtp']);expect(actions.at(-1)?.profile).toEqual({name:'Demo Person',handle:'demo.person',acceptTerms:true,acknowledgePrivacy:true});await expect(page.locator('.cc-rules-dialog')).toHaveCount(0);await expect(page.getByRole('link',{name:'Leaderboard',exact:true})).toHaveCount(0);
+ const actions=await fixture(page);await page.goto('/register');await page.getByLabel('Email address').fill('example.user@gmail.com');await page.getByRole('button',{name:'Send verification code'}).click();await page.getByLabel('Verification code digit 1',{exact:true}).fill('111111');await page.getByRole('button',{name:'Verify code'}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Incorrect code');await page.getByLabel('Verification code digit 1',{exact:true}).fill('123456');await page.getByRole('button',{name:'Verify code'}).click();await page.getByLabel('Full name').fill('Demo Person');await page.getByLabel('Username').fill('demo.person');await page.getByRole('checkbox').nth(0).check();await page.getByRole('checkbox').nth(1).check();await page.getByRole('button',{name:'Continue',exact:true}).click();await page.locator('input[name=password]').fill('example-password-123');await page.getByLabel('Confirm password').fill('example-password-123');await page.getByRole('button',{name:'Save password & enter CampusConnect'}).click();await expect(page).toHaveURL(/\/home$/);await expect(page.locator('.cc-app')).toBeVisible();expect(actions.map(a=>a.action)).toEqual(['requestOtp','verifyOtp','verifyOtp','finishOtp']);expect(actions.at(-1)?.profile).toEqual({name:'Demo Person',handle:'demo.person',acceptTerms:true,acknowledgePrivacy:true,campus:{degree:'',branch:'',admissionYear:null,division:'',academicVisibility:'me',relationshipStatus:'',relationshipVisibility:'me'}});await expect(page.locator('.cc-rules-dialog')).toHaveCount(0);await expect(page.getByRole('link',{name:'Leaderboard',exact:true})).toHaveCount(0);
 });
 test('existing user login rejects wrong password and then opens home (mocked backend)',async({page})=>{
  const actions=await fixture(page,true);await page.goto('/login');await page.getByLabel('Email address').fill('person@outlook.com');await page.locator('input[name=password]').fill('incorrect-password');await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('.sale-form').getByRole('alert')).toContainText('Invalid email or password');await page.locator('input[name=password]').fill('example-password-123');await page.getByRole('button',{name:'Show password'}).click();await expect(page.locator('input[name=password]')).toHaveAttribute('type','text');await page.getByRole('button',{name:'Hide password'}).click();await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/home$/);expect(actions.map(a=>a.action)).toEqual(['loginPassword','loginPassword']);
@@ -90,6 +90,12 @@ test('phone registration with a BVM mailbox uses the shared OTP and consent form
  await expect(page.getByText('BVM student email verified.',{exact:true})).toBeVisible();
  await page.getByLabel('Full name').fill('Student Tester');
  await page.getByLabel('Username').fill('student.tester');
+ await expect(page.getByLabel('Branch',{exact:true})).toHaveValue('Electronics Engineering');
+ await expect(page.getByLabel('Admission year')).toHaveValue('2026');
+ await page.getByLabel('Division').fill('A-1');
+ await page.getByLabel('Relationship status').selectOption('Single');
+ await expect(page.getByLabel('Relationship visibility')).toHaveValue('me');
+ await page.getByLabel('Academic visibility').selectOption('followers');
  await page.getByRole('checkbox').nth(0).check();await page.getByRole('checkbox').nth(1).check();
  await fits();
  await page.getByRole('button',{name:'Continue',exact:true}).click();
@@ -99,6 +105,7 @@ test('phone registration with a BVM mailbox uses the shared OTP and consent form
  await expect(page.getByRole('heading',{name:'Account created'})).toBeVisible();
  await expect(page).toHaveURL(/\/home$/);
  expect(calls.map(c=>c.action)).toEqual(['requestOtp','verifyOtp','finishOtp']);
+ expect(calls.at(-1)?.profile).toMatchObject({campus:{degree:'BTech',branch:'Electronics Engineering',division:'A-1',admissionYear:2026,relationshipStatus:'Single',relationshipVisibility:'me',academicVisibility:'followers'}});
 });
 test('BugBoy recordings start paused and can be played, paused and changed',async({page})=>{
  await page.goto('/');

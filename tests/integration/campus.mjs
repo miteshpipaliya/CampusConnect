@@ -53,9 +53,13 @@ globalThis.fetch = async (input, opts) => {
     return Response.json({ id: randomUUID() });
   }
   if (url.hostname === 'identitytoolkit.googleapis.com') {
-    return nativeFetch('http://127.0.0.1:9199/identitytoolkit.googleapis.com' + url.pathname + '?key=demo', opts);
+    return nativeFetch(
+      'http://127.0.0.1:9199/identitytoolkit.googleapis.com' + url.pathname + '?key=demo',
+      opts,
+    );
   }
-  if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') throw Error('Unexpected external request');
+  if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost')
+    throw Error('Unexpected external request');
   return nativeFetch(input, opts);
 };
 const app = initializeApp({ projectId }, 'campus-test'),
@@ -138,7 +142,7 @@ test('BVM OTP creates a session, derives department and reserves a unique code',
   uid = await first.register();
   const doc = (await db.doc('users/' + uid).get()).data();
   assert.equal(doc.verifiedInstitutionalEmail, true);
-  assert.equal(doc.branch, 'Electronics');
+  assert.equal(doc.branch, 'Electronics Engineering');
   assert.equal(doc.emailYear, 2026);
   code = doc.referralCode;
   assert.match(code, /^CC-[A-Z0-9]{4}$/);
@@ -191,7 +195,9 @@ test('manual invalid and self referrals are rejected, concurrent claims award on
   await outlook.call('/api/referrals', { action: 'apply', code: own }, 400);
   await outlook.call('/api/referrals', { action: 'apply', code: 'not-a-code' }, 400);
   await outlook.call('/api/referrals', { action: 'apply', code, count: 70 }, 400);
-  const results = await Promise.all([1, 2].map(() => outlook.call('/api/referrals', { action: 'apply', code })));
+  const results = await Promise.all(
+    [1, 2].map(() => outlook.call('/api/referrals', { action: 'apply', code })),
+  );
   assert.deepEqual(results.map((r) => r.status).sort(), ['applied', 'closed']);
   assert.equal((await first.call('/api/referrals')).lifetime, 2);
 });
@@ -272,6 +278,60 @@ test('tampered invitations, locked accounts and alias duplicates cannot earn cre
   await second.call('/api/referrals', undefined, 401);
   assert.equal((await first.call('/api/referrals')).lifetime, 4);
 });
+test('profile changes persist and respect both audiences, private accounts and the verified department', async () => {
+  const { profile } = await first.call('/api/profile/settings');
+  const patch = {
+    name: profile.name,
+    bio: 'Circuit lab',
+    website: '',
+    privacy: 'campus',
+    campus: {
+      ...profile.campus,
+      division: 'a-1',
+      relationshipStatus: 'Single',
+      academicVisibility: 'followers',
+      relationshipVisibility: 'me',
+    },
+  };
+  const save = (body, status = 200) => first.call('/api/profile/settings', body, status, 'PATCH');
+  const read = async () => (await gmail.call('/api/profile/' + first.handle)).profile;
+  await save({ ...patch, campus: { ...patch.campus, branch: 'Computer Engineering' } }, 400);
+  await save({ ...patch, campus: { ...patch.campus, admissionYear: 2024 } }, 400);
+  await save({ ...patch, campus: { ...patch.campus, relationshipVisibility: 'public' } }, 400);
+  await save({ ...patch, verifiedInstitutionalEmail: true }, 400);
+  await save(patch);
+  assert.equal((await first.call('/api/profile/settings')).profile.campus.division, 'A-1');
+  assert.equal((await first.call('/api/profile/me')).profile.relationshipStatus, 'Single');
+  assert.equal((await read()).branch, undefined);
+  await gmail.call('/api/follow', { handle: first.handle });
+  const follower = await read();
+  assert.equal(follower.relationshipStatus, undefined);
+  assert.equal(follower.branch, 'Electronics Engineering');
+  assert.equal(follower.division, 'A-1');
+  assert.equal(follower.email, undefined);
+  assert.equal(follower.enrollmentNumber, undefined);
+  patch.campus.relationshipVisibility = 'followers';
+  await save(patch);
+  assert.equal((await read()).relationshipStatus, 'Single');
+  await gmail.call('/api/follow', { handle: first.handle }, 200, 'DELETE');
+  assert.equal((await read()).relationshipStatus, undefined);
+  patch.campus.relationshipVisibility = 'campus';
+  patch.campus.academicVisibility = 'campus';
+  await save({ ...patch, privacy: 'private' });
+  assert.equal((await read()).relationshipStatus, undefined);
+  assert.equal((await read()).branch, undefined);
+  await save(patch);
+  assert.equal((await read()).relationshipStatus, 'Single');
+  const personal = {
+    ...patch,
+    campus: { ...patch.campus, degree: 'MTech', branch: 'Machine Design', admissionYear: 2025 },
+  };
+  await gmail.call('/api/profile/settings', personal, 200, 'PATCH');
+  const me = (await gmail.call('/api/profile/me')).profile;
+  assert.equal(me.degree, 'MTech');
+  assert.equal(me.bvmEmail, false);
+  assert.equal((await gmail.call('/api/auth')).user.admin, false);
+});
 test('BVM and personal accounts can follow, publish and view posts, Reels, stories and community tags', async () => {
   const ids = {};
   assert.equal((await gmail.call('/api/follow', { handle: first.handle })).status, 'active');
@@ -329,6 +389,10 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
       await page.getByRole('button', { name: 'Verify code' }).click();
       await page.getByLabel('Full name').fill('Campus Demo');
       await page.getByLabel('Username').fill(handle);
+      if (width > 1000) {
+        await page.getByLabel('Relationship status').selectOption('Single');
+        await page.getByLabel('Division').fill('B');
+      }
       await page.getByRole('checkbox').nth(0).check();
       await page.getByRole('checkbox').nth(1).check();
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -348,13 +412,29 @@ test('desktop BVM signup and mobile personal invite complete through Chromium an
       'desktop' + run,
     );
     await desktop.getByText(/BVM student email verified/).waitFor();
+    await desktop.getByText(/Information Technology · Division B/).waitFor();
+    await desktop.getByText(/Relationship: Single/).waitFor();
+    await desktop.getByRole('link', { name: 'Edit profile', exact: true }).click();
+    await desktop.getByLabel('Relationship status').selectOption('In Relationship');
+    await desktop.getByRole('button', { name: 'Save profile changes' }).click();
+    await desktop.getByText('Your profile settings were saved.').waitFor();
+    await desktop.getByRole('link', { name: 'Return to profile' }).click();
+    await desktop.getByText(/Relationship: In Relationship/).waitFor();
     await desktop.getByRole('link', { name: 'Referral link', exact: true }).click();
     const invite = await desktop.getByLabel('Your referral link').inputValue();
     assert.equal(new URL(invite).origin, origin);
-    const mobile = await signup(390, 'mobile' + run + '@outlook.com', new URL(invite).pathname, 'mobile' + run);
+    const mobile = await signup(
+      390,
+      'mobile' + run + '@outlook.com',
+      new URL(invite).pathname,
+      'mobile' + run,
+    );
     await mobile.getByText('Email verified', { exact: true }).waitFor();
     await desktop.reload();
-    await desktop.locator('.cc-referral-history').getByText('@mobile' + run, { exact: true }).waitFor();
+    await desktop
+      .locator('.cc-referral-history')
+      .getByText('@mobile' + run, { exact: true })
+      .waitFor();
   } finally {
     await browser.close();
   }

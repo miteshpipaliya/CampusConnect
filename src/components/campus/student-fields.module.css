@@ -1,0 +1,59 @@
+.fields,
+.fields fieldset,
+.fields label {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fields fieldset {
+  padding: 14px;
+  border: 1px solid #9683d459;
+  border-radius: 14px;
+  margin: 0;
+}
+.fields legend {
+  font-size: 14px;
+  font-weight: 700;
+  padding-inline: 6px;
+}
+.fields small {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.84;
+}
+.fields label {
+  gap: 6px;
+  font-size: 13px;
+}
+.fields select,
+.fields input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 10px;
+  font-weight: 400;
+  line-height: 1.2;
+  font-size: 16px;
+  border-radius: 9px;
+  border: 1px solid #82749977;
+  background: #1d1c31;
+  color: #faf9ff;
+}
+.fields input:read-only {
+  opacity: 0.78;
+}
+.optional {
+  min-width: 0;
+}
+.optional summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: #c7b6ff;
+  line-height: 1.5;
+}
+.optional[open] summary {
+  margin-bottom: 14px;
+}

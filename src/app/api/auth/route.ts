@@ -7,7 +7,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { auth, db, identityKey } from '@/lib/server/services';
 import {REFERRAL_COOKIE} from '@/lib/core/referral-policy';
 import {captureVisit,visitDoc,registrationFields,ensureReferralCode,settleReferral} from '@/lib/server/referrals';
-import {isAllowedEmail,bvmMailbox} from '@/lib/student-email';
+import {campusFields,campusSchema} from '@/lib/server/campus-profile';
+import {isAllowedEmail,bvmMailbox,initialCampusDetails,validateCourses} from '@/lib/student-email';
 import {brand} from '@/config/brand';
 import {authThrottle} from '@/lib/server/auth-throttle';
 import {ownProfileView} from '@/lib/core/own-profile';
@@ -18,7 +19,7 @@ export const runtime='nodejs';
 const emailSchema=z.string().trim().toLowerCase().email().max(254);
 const allowedEmail=(email:string)=>isAllowedEmail(email);
 const passwordSchema=z.string().min(12).max(128);
-const profileSchema=z.object({name:z.string().trim().min(2).max(70),handle:z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9._]{2,29}$/),acceptTerms:z.literal(true),acknowledgePrivacy:z.literal(true)});
+const profileSchema=z.object({campus:campusSchema.optional(),name:z.string().trim().min(2).max(70),handle:z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9._]{2,29}$/),acceptTerms:z.literal(true),acknowledgePrivacy:z.literal(true)});
 const secret=()=>{const s=process.env.OTP_SIGNING_SECRET;if(!s||s.length<32)throw Error('OTP signing secret missing');return s};
 const digest=(s:string)=>createHmac('sha256',secret()).update(s).digest('hex');
 async function prepareInvites(uid:string){
@@ -141,6 +142,8 @@ export async function POST(request:NextRequest){
   const limited=await authThrottle(request,'finishOtp');if(limited)return limited;
   const parsed=z.object({email:emailSchema,password:passwordSchema,profile:profileSchema.optional()}).safeParse(raw);
   if(!parsed.success)return errorResponse(400,'Please complete all required details');
+  const details=parsed.data.profile?.campus;
+  if(details&&!validateCourses(details,parsed.data.email))return errorResponse(400,'Choose a valid programme and entry year for this email.');
   if(parsed.data.profile&&isReservedHandle(parsed.data.profile.handle))return errorResponse(409,'Username not available');
   const email=parsed.data.email,proof=request.cookies.get(otpCookie)?.value;
   if(!proof||!allowedEmail(email))return errorResponse(403,'Verify your email first');
@@ -171,7 +174,7 @@ export async function POST(request:NextRequest){
       if((await tx.get(profile)).exists)throw Error('PROFILE_EXISTS');
       const referral=await registrationFields(tx,email,fresh,claimed.visit);
       tx.create(handle,{uid:user!.uid});
-      tx.create(profile,{...referral,emailVerifiedAt:FieldValue.serverTimestamp(),uid:user!.uid,email,handle:p.handle,name:p.name,degree:'',enrollmentNumber:'',branch:mailbox?.branch??'',division:'',branchKey:mailbox?.branch.toLowerCase()??'',divisionKey:'',privacy:'campus',bio:'',relationshipStatus:'',relationshipVisibility:'me',emailYear:mailbox?.year??null,emailBranchCode:mailbox?.code??null,verifiedInstitutionalEmail:Boolean(mailbox),acceptTerms:true,acknowledgePrivacy:true,consentAt:FieldValue.serverTimestamp(),createdAt:FieldValue.serverTimestamp()});
+      tx.create(profile,{...referral,emailVerifiedAt:FieldValue.serverTimestamp(),uid:user!.uid,email,handle:p.handle,name:p.name,...campusFields(details??initialCampusDetails(email),email),enrollmentNumber:mailbox?email.split('@')[0]:'',privacy:'campus',bio:'',emailYear:mailbox?.year??null,emailBranchCode:mailbox?.code??null,verifiedInstitutionalEmail:Boolean(mailbox),acceptTerms:true,acknowledgePrivacy:true,consentAt:FieldValue.serverTimestamp(),createdAt:FieldValue.serverTimestamp()});
      });
     }catch(e){if(e instanceof Error&&e.message==='HANDLE_TAKEN')return errorResponse(409,'Username was just taken. Restart email verification and choose another');if(e instanceof Error&&e.message==='PROFILE_EXISTS')return errorResponse(409,'Account already exists. Sign in');throw e}
    }else if(user)await auth().updateUser(user.uid,{emailVerified:true,password:parsed.data.password});

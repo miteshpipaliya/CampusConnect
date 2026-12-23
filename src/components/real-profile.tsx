@@ -8,7 +8,7 @@ import {ReportDialog} from './report-dialog';
 import {Avatar} from './avatar';
 import {ProfileVideoPreview} from './profile-video-preview';
 import {ProfileHighlights} from './profile-highlights';
-type Profile={bvmEmail?:boolean;admissionYear?:number|null;uid?:string;handle:string;name:string;branch:string;division:string;bio?:string;relationshipStatus?:string;avatarMediaId?:string|null;avatarUrl?:string|null;verified?:boolean};
+type Profile={bvmEmail?:boolean;admissionYear?:number|null;uid?:string;handle:string;name:string;degree?:string;branch?:string;division?:string;bio?:string;relationshipStatus?:string;avatarMediaId?:string|null;avatarUrl?:string|null;verified?:boolean};
 type Post={type?:'post'|'reel';views?:number;id:string;caption:string;mediaId:string|null;contentType?:string|null;authorHandle?:string;postId?:string;mediaUrl?:string|null;pinned?:boolean};
 type Highlight={id:string;mediaId:string;caption:string;active:boolean};
 type Data={self:boolean;private?:boolean;profile:Profile;posts:Post[];reposts:Post[];tagged?:Post[];highlights:Highlight[];counters?:{posts:number;followers:number;following:number;reposts?:number};verified?:boolean;viewerRelation?:string};
@@ -26,6 +26,7 @@ export function RealProfile({username}:{username:string}){
  if(error&&!data)return <div className="cc-live-empty" role="alert">{error} <Link href="/home">Back to Home</Link></div>;
  if(!data)return <LoadingSkeleton kind="profile"/>;
  const {profile,posts,reposts,self}=data;
+ const academics=[profile.degree==='MTech'?'M.Tech':profile.degree==='BTech'?'B.Tech':'',profile.branch,profile.division?'Division '+profile.division:'',profile.admissionYear?'Entry year '+profile.admissionYear:''].filter(Boolean).join(' · ');
  const entries=tab==='posts'?posts.filter(p=>p.type!=='reel'):tab==='reposts'?reposts:tab==='saved'?saved:tab==='tagged'?(data.tagged||[]):posts.filter(p=>p.type==='reel');
  const stats=data.counters||{posts:posts.length,followers:0,following:0};
  return <section className="cc-real-profile cc-profile-instagram">
@@ -37,7 +38,8 @@ export function RealProfile({username}:{username:string}){
 
     <div className="cc-profile-counts"><span><b>{stats.posts}</b> posts</span> · <Link href={'/connections?handle='+encodeURIComponent(profile.handle)+'&tab=followers'}><b>{stats.followers}</b> followers</Link> · <Link href={'/connections?handle='+encodeURIComponent(profile.handle)+'&tab=following'}><b>{stats.following}</b> following</Link></div>
     <strong>{profile.name}</strong>
-    {self&&<><p>{profile.bvmEmail?'BVM student email verified':'Email verified'}{profile.bvmEmail&&profile.branch?' · '+profile.branch:''}{profile.admissionYear?' · Entry year '+profile.admissionYear:''}</p>
+    {academics&&<p>{academics}</p>}
+    {self&&<><p>{profile.bvmEmail?'BVM student email verified':'Email verified'}</p>
     <Link href="/leaderboard?tab=referral" className="cc-profile-action">Referral link</Link></>}<p>{profile.bio||'No bio added yet.'}</p>
     {profile.relationshipStatus&&<p>Relationship: {profile.relationshipStatus}</p>}
    </div>
